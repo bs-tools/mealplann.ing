@@ -48,6 +48,12 @@ export const deleteStore = ShoppingService.method.deleteStore;
  * to its food's preferred store, or the main store, and is flagged top_up
  * if it won't keep from the shop until it's needed.
  *
+ * A household has one open list at most, whose shopping isn't complete,
+ * so it fails with FAILED_PRECONDITION while there is one: update it
+ * with RegenerateShoppingList instead, which can change its dates, or
+ * complete it with CompleteShopping or delete it with DeleteShoppingList
+ * first.
+ *
  * @generated from rpc shopping.v1.ShoppingService.CreateShoppingList
  */
 export const createShoppingList = ShoppingService.method.createShoppingList;
@@ -70,9 +76,10 @@ export const listShoppingLists = ShoppingService.method.listShoppingLists;
 
 /**
  * Generate a shopping list's items again, after the plan or the pantry
- * changed. Items generated before are replaced, keeping the checks and
- * notes of the items of the same food; items added by hand are kept.
- * Fails with FAILED_PRECONDITION if the shopping is complete.
+ * changed, optionally for other dates, like the days from a later shop.
+ * Items generated before are replaced, keeping the checks and notes of
+ * the items of the same food; items added by hand are kept. Fails with
+ * FAILED_PRECONDITION if the shopping is complete.
  *
  * @generated from rpc shopping.v1.ShoppingService.RegenerateShoppingList
  */

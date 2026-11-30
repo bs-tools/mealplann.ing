@@ -44,7 +44,8 @@ type Repository interface {
 	CreateList(ctx context.Context, l *shopping.List, items []*shopping.Item) (*shopping.List, []*shopping.Store, error)
 	GetList(ctx context.Context, householdID, id pgtype.UUID) (*shopping.List, []*shopping.Store, error)
 	ListLists(ctx context.Context, householdID pgtype.UUID, limit, offset int32) ([]*shopping.List, error)
-	ReplaceGeneratedItems(ctx context.Context, householdID, listID pgtype.UUID, items []*shopping.Item) (*shopping.List, []*shopping.Store, error)
+	ReplaceGeneratedItems(ctx context.Context, householdID, listID pgtype.UUID, start, end time.Time, items []*shopping.Item) (*shopping.List, []*shopping.Store, error)
+	OpenList(ctx context.Context, householdID pgtype.UUID) (*shopping.List, error)
 	AddItem(ctx context.Context, it *shopping.Item) (*shopping.Item, error)
 	SetItemChecked(ctx context.Context, householdID, id, userID pgtype.UUID, checked bool) (*shopping.Item, error)
 	DeleteItem(ctx context.Context, householdID, id pgtype.UUID) error
@@ -225,20 +226,16 @@ func (s *Service) CreateShoppingList(ctx context.Context, req *shoppingv1.Create
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "")
 	}
-	start, err := parseDate("start_date", req.GetStartDate())
+	start, end, err := parseListDates(req.GetStartDate(), req.GetEndDate())
 	if err != nil {
 		return nil, err
 	}
-	end := start.AddDate(0, 0, weekDays)
-	if strings.TrimSpace(req.GetEndDate()) != "" {
-		end, err = parseDate("end_date", req.GetEndDate())
-		if err != nil {
-			return nil, err
-		}
-		if end.Before(start) || end.After(start.AddDate(0, 0, maxListDays)) {
-			return nil, connect.Errorf(connect.CodeInvalidArgument,
-				"end_date must be from start_date to %d days after it, or empty for a week", maxListDays)
-		}
+	// The open list is looked for first, to name it: the database only
+	// says there is one, when two are made at once.
+	if open, err := s.shopping.OpenList(ctx, user.HouseholdID()); err == nil {
+		return nil, openListError(open)
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return nil, s.toConnectError(ctx, err, "failed to create shopping list", "")
 	}
 	items, err := s.generate(ctx, user.HouseholdID(), start, end)
 	if err != nil {
@@ -249,6 +246,37 @@ func (s *Service) CreateShoppingList(ctx context.Context, req *shoppingv1.Create
 		return nil, s.toConnectError(ctx, err, "failed to create shopping list", "")
 	}
 	return shoppingv1.CreateShoppingListResponse_builder{List: listToProto(list)}.Build(), nil
+}
+
+// parseListDates parses a list's start and end dates, with an empty end
+// for a week from the start.
+func parseListDates(rawStart, rawEnd string) (time.Time, time.Time, error) {
+	start, err := parseDate("start_date", rawStart)
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	end := start.AddDate(0, 0, weekDays)
+	if strings.TrimSpace(rawEnd) != "" {
+		end, err = parseDate("end_date", rawEnd)
+		if err != nil {
+			return time.Time{}, time.Time{}, err
+		}
+		if end.Before(start) || end.After(start.AddDate(0, 0, maxListDays)) {
+			return time.Time{}, time.Time{}, connect.Errorf(connect.CodeInvalidArgument,
+				"end_date must be from start_date to %d days after it, or empty for a week", maxListDays)
+		}
+	}
+	return start, end, nil
+}
+
+// openListError is the error of making a list while the household has an
+// open one, which names it and says what to do instead.
+func openListError(open *shopping.List) error {
+	return connect.Errorf(connect.CodeFailedPrecondition,
+		"the household already has an open shopping list, %s for %s to %s, and has one at most: "+
+			"update it with RegenerateShoppingList, which can change its dates, "+
+			"or complete it with CompleteShopping or delete it with DeleteShoppingList first",
+		store.UUIDToString(open.ID), store.FormatDate(open.StartDate), store.FormatDate(open.EndDate))
 }
 
 // stapleDaysAhead is how many days from the shop the staples' foods are
@@ -407,15 +435,25 @@ func (s *Service) RegenerateShoppingList(ctx context.Context, req *shoppingv1.Re
 	if err != nil {
 		return nil, s.toConnectError(ctx, err, "failed to get shopping list", listNotFound)
 	}
+	start, end := existing.StartDate, existing.EndDate
+	var newStart, newEnd time.Time
+	if strings.TrimSpace(req.GetStartDate()) != "" {
+		if newStart, newEnd, err = parseListDates(req.GetStartDate(), req.GetEndDate()); err != nil {
+			return nil, err
+		}
+		start, end = newStart, newEnd
+	} else if strings.TrimSpace(req.GetEndDate()) != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "end_date needs start_date; set both to change the list's dates, or neither to keep them")
+	}
 	if !existing.CompleteTime.IsZero() {
 		return nil, s.toConnectError(ctx, shopping.ErrListComplete, "", "")
 	}
-	items, err := s.generate(ctx, user.HouseholdID(), existing.StartDate, existing.EndDate)
+	items, err := s.generate(ctx, user.HouseholdID(), start, end)
 	if err != nil {
 		return nil, s.toConnectError(ctx, err, "failed to generate shopping list", "")
 	}
 	shopping.KeepChecks(existing.Items, items)
-	list, _, err := s.shopping.ReplaceGeneratedItems(ctx, user.HouseholdID(), id, items)
+	list, _, err := s.shopping.ReplaceGeneratedItems(ctx, user.HouseholdID(), id, newStart, newEnd, items)
 	if err != nil {
 		return nil, s.toConnectError(ctx, err, "failed to regenerate shopping list", listNotFound)
 	}
@@ -634,6 +672,10 @@ func (s *Service) toConnectError(ctx context.Context, err error, msg, notFound s
 		return connect.NewError(connect.CodeNotFound, notFound)
 	case errors.Is(err, shopping.ErrStoreNameTaken):
 		return connect.NewError(connect.CodeAlreadyExists, "the household already has a store with this name; use that store, or choose another name")
+	case errors.Is(err, shopping.ErrOpenList):
+		return connect.NewError(connect.CodeFailedPrecondition,
+			"the household already has an open shopping list, and has one at most: find it with ListShoppingLists, "+
+				"then update it with RegenerateShoppingList, or complete or delete it first")
 	case errors.Is(err, shopping.ErrListComplete):
 		return connect.NewError(connect.CodeFailedPrecondition,
 			"the shopping of this list is complete; create a new list with CreateShoppingList, or add items by hand with AddManualItem")

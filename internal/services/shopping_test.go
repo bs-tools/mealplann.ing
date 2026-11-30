@@ -559,13 +559,37 @@ func TestShoppingStaplesFourDaysAhead(t *testing.T) {
 	if got := shoppingLines(created.GetList()); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	// A week's list counts the week's staples, as before.
-	week, err := e.shopping.CreateShoppingList(ctx, shoppingv1.CreateShoppingListRequest_builder{StartDate: monday, EndDate: "2026-11-08"}.Build())
+	// A household has one open list, so another can't be made while it's
+	// open; instead, it's updated for a week, which counts the week's
+	// staples, as before.
+	_, err = e.shopping.CreateShoppingList(ctx, shoppingv1.CreateShoppingListRequest_builder{StartDate: monday}.Build())
+	wantCode(t, err, connect.CodeFailedPrecondition)
+	_, err = e.shopping.RegenerateShoppingList(ctx, shoppingv1.RegenerateShoppingListRequest_builder{Id: created.GetList().GetId(), EndDate: "2026-11-08"}.Build())
+	wantCode(t, err, connect.CodeInvalidArgument)
+	week, err := e.shopping.RegenerateShoppingList(ctx, shoppingv1.RegenerateShoppingListRequest_builder{
+		Id: created.GetList().GetId(), StartDate: monday, EndDate: "2026-11-08",
+	}.Build())
 	if err != nil {
-		t.Fatalf("CreateShoppingList: %v", err)
+		t.Fatalf("RegenerateShoppingList: %v", err)
+	}
+	if got := week.GetList(); got.GetStartDate() != monday || got.GetEndDate() != "2026-11-08" {
+		t.Errorf("got the list for %s to %s, want %s to 2026-11-08", got.GetStartDate(), got.GetEndDate(), monday)
 	}
 	want = []string{" · Orange juice · 1.35 kg", " · Rice · 200 g"}
 	if got := shoppingLines(week.GetList()); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+	// Without an end, it's for a week from the new start; a list read
+	// again has the dates it was updated to.
+	_, err = e.shopping.RegenerateShoppingList(ctx, shoppingv1.RegenerateShoppingListRequest_builder{Id: created.GetList().GetId(), StartDate: "2026-11-03"}.Build())
+	if err != nil {
+		t.Fatalf("RegenerateShoppingList: %v", err)
+	}
+	got, err := e.shopping.GetShoppingList(ctx, shoppingv1.GetShoppingListRequest_builder{Id: created.GetList().GetId()}.Build())
+	if err != nil {
+		t.Fatalf("GetShoppingList: %v", err)
+	}
+	if got.GetList().GetStartDate() != "2026-11-03" || got.GetList().GetEndDate() != "2026-11-09" {
+		t.Errorf("got the list for %s to %s, want 2026-11-03 to 2026-11-09", got.GetList().GetStartDate(), got.GetList().GetEndDate())
 	}
 }
