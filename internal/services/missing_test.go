@@ -51,4 +51,27 @@ func TestMissingFoods(t *testing.T) {
 	if got := missing(); len(got) != 0 {
 		t.Errorf("got missing %v, want none with the tofu in the pantry", got)
 	}
+
+	// A cook of yesterday is still to come where it's earlier than in UTC,
+	// and is checked against the pantry too, even in a week that ended
+	// yesterday, as it does on a Monday: the pantry was once left unread
+	// for that week, listing every food as missing.
+	yesterday := today.AddDate(0, 0, -1)
+	cooked, err := e.plans.CreateCook(ctx, plansv1.CreateCookRequest_builder{
+		Cook: plansv1.Cook_builder{RecipeId: created.GetRecipe().GetId(), Date: yesterday.Format(time.DateOnly), Servings: 2}.Build(),
+	}.Build())
+	if err != nil {
+		t.Fatalf("CreateCook yesterday: %v", err)
+	}
+	resp, err := e.plans.GetWeek(ctx, plansv1.GetWeekRequest_builder{
+		Monday: yesterday.AddDate(0, 0, -(int(yesterday.Weekday())+6)%7).Format(time.DateOnly),
+	}.Build())
+	if err != nil {
+		t.Fatalf("GetWeek of yesterday: %v", err)
+	}
+	for _, c := range resp.GetCooks() {
+		if c.GetCook().GetId() == cooked.GetCook().GetId() && len(c.GetMissingFoodNames()) > 0 {
+			t.Errorf("got missing %v for yesterday's cook, want none with the tofu in the pantry", c.GetMissingFoodNames())
+		}
+	}
 }

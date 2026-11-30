@@ -222,10 +222,14 @@ func (s *Service) getWeek(ctx context.Context, user users.User, monday time.Time
 	var wg sync.WaitGroup
 	wg.Go(func() { earlier, earlierErr = s.plans.ListLeftoverCooks(ctx, user.HouseholdID(), monday) })
 	// The pantry is read for what's missing for the cooks to come, unless
-	// the week is over.
+	// the week is over. It's over by the same date missingFoods counts
+	// from: were it read by another, like 24 hours ago, a household west
+	// of UTC would, on its Sunday evening, get its week's cooks checked
+	// against no pantry, and every ingredient listed as missing.
+	from := missingFrom(time.Now())
 	var lots []*pantry.Item
 	var lotsErr error
-	if !sunday.Before(time.Now().UTC().AddDate(0, 0, -1)) {
+	if !sunday.Before(from) {
 		wg.Go(func() { lots, lotsErr = s.pantry.ListItems(ctx, user.HouseholdID()) })
 	}
 	d, err := s.loadPlan(ctx, user.HouseholdID(), monday, sunday.AddDate(0, 0, maxPrepAheadDays))
@@ -250,7 +254,7 @@ func (s *Service) getWeek(ctx context.Context, user users.User, monday time.Time
 			}.Build())
 		}
 	}
-	missing, err := s.missingFoods(ctx, user.HouseholdID(), d, lots, sunday)
+	missing, err := s.missingFoods(ctx, user.HouseholdID(), d, lots, from, sunday)
 	if err != nil {
 		return nil, s.toConnectError(ctx, err, "failed to get week", "")
 	}
@@ -271,15 +275,20 @@ func (s *Service) getWeek(ctx context.Context, user users.User, monday time.Time
 	return resp, nil
 }
 
+// missingFrom returns the date missingFoods counts from at an instant:
+// the day before its date in UTC, as the household's time zone isn't
+// known, so it's no later than the household's today anywhere.
+func missingFrom(now time.Time) time.Time {
+	return now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
+}
+
 // missingFoods returns, for each cook of the week not done yet, from the
-// day before today on (in UTC, as the household's time zone isn't known),
-// the names of the foods its ingredients need that the pantry is short of,
+// date from (see missingFrom) on, the names of the foods its ingredients need that the pantry is short of,
 // as the shopping list counts them: the cooks, portions and staples from
 // then on take the pantry in date order. It's nil for a week that's over,
 // whose pantry isn't read. Two cooks of a recipe in the week share what's
 // missing for it.
-func (s *Service) missingFoods(ctx context.Context, householdID pgtype.UUID, d *planData, lots []*pantry.Item, sunday time.Time) (map[pgtype.UUID][]string, error) {
-	from := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
+func (s *Service) missingFoods(ctx context.Context, householdID pgtype.UUID, d *planData, lots []*pantry.Item, from, sunday time.Time) (map[pgtype.UUID][]string, error) {
 	if sunday.Before(from) {
 		return nil, nil
 	}
