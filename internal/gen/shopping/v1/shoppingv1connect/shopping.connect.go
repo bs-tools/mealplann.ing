@@ -190,6 +190,12 @@ type ShoppingServiceClient interface {
 	// to whole packs, or pieces for foods planned in pieces. Each item goes
 	// to its food's preferred store, or the main store, and is flagged top_up
 	// if it won't keep from the shop until it's needed.
+	//
+	// A household has one open list at most, whose shopping isn't complete,
+	// so it fails with FAILED_PRECONDITION while there is one: update it
+	// with RegenerateShoppingList instead, which can change its dates, or
+	// complete it with CompleteShopping or delete it with DeleteShoppingList
+	// first.
 	CreateShoppingList(context.Context, *v1.CreateShoppingListRequest) (*v1.CreateShoppingListResponse, error)
 	// Get a shopping list with its items, ordered by store, then by store
 	// section in the order of a typical shop, then by name.
@@ -198,9 +204,10 @@ type ShoppingServiceClient interface {
 	// their items.
 	ListShoppingLists(context.Context, *v1.ListShoppingListsRequest) (*v1.ListShoppingListsResponse, error)
 	// Generate a shopping list's items again, after the plan or the pantry
-	// changed. Items generated before are replaced, keeping the checks and
-	// notes of the items of the same food; items added by hand are kept.
-	// Fails with FAILED_PRECONDITION if the shopping is complete.
+	// changed, optionally for other dates, like the days from a later shop.
+	// Items generated before are replaced, keeping the checks and notes of
+	// the items of the same food; items added by hand are kept. Fails with
+	// FAILED_PRECONDITION if the shopping is complete.
 	RegenerateShoppingList(context.Context, *v1.RegenerateShoppingListRequest) (*v1.RegenerateShoppingListResponse, error)
 	// Check an item off, as bought, recording who checked it. Checking an
 	// item that's checked does nothing.
@@ -253,6 +260,12 @@ type ShoppingServiceHandler interface {
 	// to whole packs, or pieces for foods planned in pieces. Each item goes
 	// to its food's preferred store, or the main store, and is flagged top_up
 	// if it won't keep from the shop until it's needed.
+	//
+	// A household has one open list at most, whose shopping isn't complete,
+	// so it fails with FAILED_PRECONDITION while there is one: update it
+	// with RegenerateShoppingList instead, which can change its dates, or
+	// complete it with CompleteShopping or delete it with DeleteShoppingList
+	// first.
 	CreateShoppingList(context.Context, *v1.CreateShoppingListRequest) (*v1.CreateShoppingListResponse, error)
 	// Get a shopping list with its items, ordered by store, then by store
 	// section in the order of a typical shop, then by name.
@@ -261,9 +274,10 @@ type ShoppingServiceHandler interface {
 	// their items.
 	ListShoppingLists(context.Context, *v1.ListShoppingListsRequest) (*v1.ListShoppingListsResponse, error)
 	// Generate a shopping list's items again, after the plan or the pantry
-	// changed. Items generated before are replaced, keeping the checks and
-	// notes of the items of the same food; items added by hand are kept.
-	// Fails with FAILED_PRECONDITION if the shopping is complete.
+	// changed, optionally for other dates, like the days from a later shop.
+	// Items generated before are replaced, keeping the checks and notes of
+	// the items of the same food; items added by hand are kept. Fails with
+	// FAILED_PRECONDITION if the shopping is complete.
 	RegenerateShoppingList(context.Context, *v1.RegenerateShoppingListRequest) (*v1.RegenerateShoppingListResponse, error)
 	// Check an item off, as bought, recording who checked it. Checking an
 	// item that's checked does nothing.

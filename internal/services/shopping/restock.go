@@ -2,17 +2,15 @@ package shopping
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/bs-tools/mealplann.ing/internal/pantry"
 	"github.com/bs-tools/mealplann.ing/internal/shopping"
+	"github.com/bs-tools/mealplann.ing/internal/store"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-// openListsRead is how many of the latest lists are looked at to find the
-// open one: an incomplete list whose dates aren't over.
-const openListsRead = 5
 
 // Restock adds the foods kept in stock that the pantry has less of than
 // their amount to the household's open shopping list, by regenerating it,
@@ -61,19 +59,12 @@ func (s *Service) Restock(ctx context.Context, householdID pgtype.UUID, foodIDs 
 	if len(low) == 0 {
 		return nil
 	}
-	lists, err := s.shopping.ListLists(ctx, householdID, openListsRead, 0)
+	open, err := s.shopping.OpenList(ctx, householdID)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && open.EndDate.Before(today)) {
+		return nil
+	}
 	if err != nil {
 		return err
-	}
-	var open *shopping.List
-	for _, l := range lists {
-		if l.CompleteTime.IsZero() && !l.EndDate.Before(today) {
-			open = l
-			break
-		}
-	}
-	if open == nil {
-		return nil
 	}
 	existing, _, err := s.shopping.GetList(ctx, householdID, open.ID)
 	if err != nil {
@@ -92,7 +83,7 @@ func (s *Service) Restock(ctx context.Context, householdID pgtype.UUID, foodIDs 
 		return err
 	}
 	shopping.KeepChecks(existing.Items, items)
-	if _, _, err := s.shopping.ReplaceGeneratedItems(ctx, householdID, open.ID, items); err != nil {
+	if _, _, err := s.shopping.ReplaceGeneratedItems(ctx, householdID, open.ID, time.Time{}, time.Time{}, items); err != nil {
 		return fmt.Errorf("failed to add foods running low to the shopping list: %w", err)
 	}
 	return nil

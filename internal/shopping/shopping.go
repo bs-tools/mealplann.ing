@@ -29,6 +29,9 @@ var (
 	// ErrListComplete is returned when changing the items of a list whose
 	// shopping is complete.
 	ErrListComplete = errors.New("the shopping is complete")
+	// ErrOpenList is returned when creating a list while the household
+	// has an open one, whose shopping isn't complete: it has one at most.
+	ErrOpenList = errors.New("the household has an open shopping list")
 	// ErrUnknownFood is returned when an item's food isn't one of the
 	// household's.
 	ErrUnknownFood = errors.New("the food isn't one of the household's foods")
@@ -323,7 +326,8 @@ func (r *Repository) DeleteStore(ctx context.Context, householdID, id pgtype.UUI
 }
 
 // CreateList creates a shopping list with its items, and returns it with
-// its items in order, and the household's stores.
+// its items in order, and the household's stores. It returns ErrOpenList
+// if the household has an open list.
 func (r *Repository) CreateList(ctx context.Context, l *List, items []*Item) (*List, []*Store, error) {
 	id := store.NewUUID()
 	var b store.Batch
@@ -340,6 +344,10 @@ func (r *Repository) CreateList(ctx context.Context, l *List, items []*Item) (*L
 	var stores []*Store
 	readList(ctx, &b, l.HouseholdID, id, &list, &stores)
 	if err := b.Send(ctx, r.db); err != nil {
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == pgerrcode.UniqueViolation &&
+			pgErr.ConstraintName == "shopping_lists_one_open" {
+			return nil, nil, ErrOpenList
+		}
 		return nil, nil, fmt.Errorf("failed to create shopping list: %w", err)
 	}
 	if list == nil {
@@ -365,6 +373,19 @@ func (r *Repository) GetList(ctx context.Context, householdID, id pgtype.UUID) (
 	return list, stores, nil
 }
 
+// OpenList returns a household's open list, whose shopping isn't
+// complete, without its items, or store.ErrNotFound if it has none.
+func (r *Repository) OpenList(ctx context.Context, householdID pgtype.UUID) (*List, error) {
+	row, err := gen.New(r.db).GetOpenShoppingList(ctx, householdID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, store.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get the open shopping list: %w", err)
+	}
+	return listFromDB(row), nil
+}
+
 // ListLists lists a household's shopping lists, latest start date first,
 // without their items: limit of them, after skipping offset.
 func (r *Repository) ListLists(ctx context.Context, householdID pgtype.UUID, limit, offset int32) ([]*List, error) {
@@ -387,10 +408,11 @@ func (r *Repository) ListLists(ctx context.Context, householdID pgtype.UUID, lim
 
 // ReplaceGeneratedItems replaces the generated items of a household's
 // list, keeping those added by hand, and returns the list with its items,
-// and the household's stores. It returns store.ErrNotFound if the
-// household has no such list, and ErrListComplete if its shopping is
-// complete.
-func (r *Repository) ReplaceGeneratedItems(ctx context.Context, householdID, listID pgtype.UUID, items []*Item) (*List, []*Store, error) {
+// and the household's stores. With dates, a start and an end that aren't
+// zero, the list's dates change to them, as the items were generated for
+// them. It returns store.ErrNotFound if the household has no such list,
+// and ErrListComplete if its shopping is complete.
+func (r *Repository) ReplaceGeneratedItems(ctx context.Context, householdID, listID pgtype.UUID, start, end time.Time, items []*Item) (*List, []*Store, error) {
 	var touched int64
 	var list *List
 	var stores []*Store
@@ -410,6 +432,11 @@ func (r *Repository) ReplaceGeneratedItems(ctx context.Context, householdID, lis
 				return errNotTouched
 			}
 			q := gen.New(b)
+			if !start.IsZero() && !end.IsZero() {
+				_ = q.SetShoppingListDates(ctx, &gen.SetShoppingListDatesParams{
+					ID: listID, HouseholdID: householdID, StartDate: store.DateToPG(start), EndDate: store.DateToPG(end),
+				})
+			}
 			_ = q.DeleteGeneratedShoppingItems(ctx, &gen.DeleteGeneratedShoppingItemsParams{ListID: listID, HouseholdID: householdID})
 			if len(items) > 0 {
 				_, _ = q.CreateShoppingItems(ctx, itemsToDB(householdID, listID, items))

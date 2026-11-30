@@ -22,7 +22,10 @@ import "pantry/v1/pantry.proto";
 // 2. Create the list with CreateShoppingList, from the day of the shop. It
 //    adds up the ingredients of the cooks, the portions of foods and the
 //    staples of each day, less what the pantry has, rounded up to whole
-//    packs, and groups them by store and store section.
+//    packs, and groups them by store and store section. The household has
+//    one open list at most, whose shopping isn't complete: if
+//    ListShoppingLists shows one, update it with RegenerateShoppingList
+//    instead, setting its dates to the shop's.
 // 3. Look at the items with top_up set: they won't keep from the shop until
 //    they're needed, so they need another trip. Suggest moving those meals
 //    earlier in the week, or swapping them for recipes whose ingredients
@@ -60,6 +63,12 @@ service ShoppingService {
   // to whole packs, or pieces for foods planned in pieces. Each item goes
   // to its food's preferred store, or the main store, and is flagged top_up
   // if it won't keep from the shop until it's needed.
+  //
+  // A household has one open list at most, whose shopping isn't complete,
+  // so it fails with FAILED_PRECONDITION while there is one: update it
+  // with RegenerateShoppingList instead, which can change its dates, or
+  // complete it with CompleteShopping or delete it with DeleteShoppingList
+  // first.
   rpc CreateShoppingList(CreateShoppingListRequest) returns (CreateShoppingListResponse);
   // Get a shopping list with its items, ordered by store, then by store
   // section in the order of a typical shop, then by name.
@@ -68,9 +77,10 @@ service ShoppingService {
   // their items.
   rpc ListShoppingLists(ListShoppingListsRequest) returns (ListShoppingListsResponse);
   // Generate a shopping list's items again, after the plan or the pantry
-  // changed. Items generated before are replaced, keeping the checks and
-  // notes of the items of the same food; items added by hand are kept.
-  // Fails with FAILED_PRECONDITION if the shopping is complete.
+  // changed, optionally for other dates, like the days from a later shop.
+  // Items generated before are replaced, keeping the checks and notes of
+  // the items of the same food; items added by hand are kept. Fails with
+  // FAILED_PRECONDITION if the shopping is complete.
   rpc RegenerateShoppingList(RegenerateShoppingListRequest) returns (RegenerateShoppingListResponse);
   // Check an item off, as bought, recording who checked it. Checking an
   // item that's checked does nothing.
@@ -283,6 +293,13 @@ message ListShoppingListsResponse {
 message RegenerateShoppingListRequest {
   // The ID of the list.
   string id = 1;
+  // The list's new first date (YYYY-MM-DD), the day of the shop. Empty to
+  // keep its dates.
+  string start_date = 2;
+  // The list's new last date (YYYY-MM-DD), from start_date to 13 days
+  // after it. Empty for a week from start_date: 6 days after it. Only used
+  // with start_date.
+  string end_date = 3;
 }
 
 message RegenerateShoppingListResponse {

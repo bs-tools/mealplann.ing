@@ -53,6 +53,10 @@ func TestComponentFoodAlternative(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateShoppingList: %v", err)
 		}
+		// A household has one open list, so it's deleted for the next.
+		if _, err := e.shopping.DeleteShoppingList(ctx, shoppingv1.DeleteShoppingListRequest_builder{Id: list.GetList().GetId()}.Build()); err != nil {
+			t.Fatalf("DeleteShoppingList: %v", err)
+		}
 		var items []string
 		for _, it := range list.GetList().GetItems() {
 			items = append(items, it.GetName())
@@ -166,6 +170,10 @@ func TestAlternativeAmounts(t *testing.T) {
 		list, err := e.shopping.CreateShoppingList(ctx, shoppingv1.CreateShoppingListRequest_builder{StartDate: monday}.Build())
 		if err != nil {
 			t.Fatalf("CreateShoppingList: %v", err)
+		}
+		// A household has one open list, so it's deleted for the next.
+		if _, err := e.shopping.DeleteShoppingList(ctx, shoppingv1.DeleteShoppingListRequest_builder{Id: list.GetList().GetId()}.Build()); err != nil {
+			t.Fatalf("DeleteShoppingList: %v", err)
 		}
 		names := map[string]bool{}
 		for _, it := range list.GetList().GetItems() {

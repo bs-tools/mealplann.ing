@@ -1777,10 +1777,12 @@ func (b0 ListShoppingListsResponse_builder) Build() *ListShoppingListsResponse {
 }
 
 type RegenerateShoppingListRequest struct {
-	state         protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Id string                 `protobuf:"bytes,1,opt,name=id,proto3"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id        string                 `protobuf:"bytes,1,opt,name=id,proto3"`
+	xxx_hidden_StartDate string                 `protobuf:"bytes,2,opt,name=start_date,json=startDate,proto3"`
+	xxx_hidden_EndDate   string                 `protobuf:"bytes,3,opt,name=end_date,json=endDate,proto3"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *RegenerateShoppingListRequest) Reset() {
@@ -1815,8 +1817,30 @@ func (x *RegenerateShoppingListRequest) GetId() string {
 	return ""
 }
 
+func (x *RegenerateShoppingListRequest) GetStartDate() string {
+	if x != nil {
+		return x.xxx_hidden_StartDate
+	}
+	return ""
+}
+
+func (x *RegenerateShoppingListRequest) GetEndDate() string {
+	if x != nil {
+		return x.xxx_hidden_EndDate
+	}
+	return ""
+}
+
 func (x *RegenerateShoppingListRequest) SetId(v string) {
 	x.xxx_hidden_Id = v
+}
+
+func (x *RegenerateShoppingListRequest) SetStartDate(v string) {
+	x.xxx_hidden_StartDate = v
+}
+
+func (x *RegenerateShoppingListRequest) SetEndDate(v string) {
+	x.xxx_hidden_EndDate = v
 }
 
 type RegenerateShoppingListRequest_builder struct {
@@ -1824,6 +1848,13 @@ type RegenerateShoppingListRequest_builder struct {
 
 	// The ID of the list.
 	Id string
+	// The list's new first date (YYYY-MM-DD), the day of the shop. Empty to
+	// keep its dates.
+	StartDate string
+	// The list's new last date (YYYY-MM-DD), from start_date to 13 days
+	// after it. Empty for a week from start_date: 6 days after it. Only used
+	// with start_date.
+	EndDate string
 }
 
 func (b0 RegenerateShoppingListRequest_builder) Build() *RegenerateShoppingListRequest {
@@ -1831,6 +1862,8 @@ func (b0 RegenerateShoppingListRequest_builder) Build() *RegenerateShoppingListR
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Id = b.Id
+	x.xxx_hidden_StartDate = b.StartDate
+	x.xxx_hidden_EndDate = b.EndDate
 	return m0
 }
 
@@ -2932,9 +2965,12 @@ const file_shopping_v1_shopping_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"t\n" +
 	"\x19ListShoppingListsResponse\x12/\n" +
 	"\x05lists\x18\x01 \x03(\v2\x19.shopping.v1.ShoppingListR\x05lists\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"/\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"i\n" +
 	"\x1dRegenerateShoppingListRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"O\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"start_date\x18\x02 \x01(\tR\tstartDate\x12\x19\n" +
+	"\bend_date\x18\x03 \x01(\tR\aendDate\"O\n" +
 	"\x1eRegenerateShoppingListResponse\x12-\n" +
 	"\x04list\x18\x01 \x01(\v2\x19.shopping.v1.ShoppingListR\x04list\"\"\n" +
 	"\x10CheckItemRequest\x12\x0e\n" +

@@ -52,6 +52,16 @@ limit @row_limit offset @row_offset;
 update shopping_lists set update_time = now()
 where id = @id and household_id = @household_id and complete_time is null;
 
+-- name: SetShoppingListDates :exec
+-- Changes the dates of a list, unless it's complete.
+update shopping_lists set start_date = @start_date, end_date = @end_date
+where id = @id and household_id = @household_id and complete_time is null;
+
+-- name: GetOpenShoppingList :one
+-- The household's open list, whose shopping isn't complete: it has one at
+-- most.
+select * from shopping_lists where household_id = @household_id and complete_time is null;
+
 -- name: CompleteShoppingList :execrows
 -- Marks a list complete, unless it already is.
 update shopping_lists set complete_time = now(), update_time = now()

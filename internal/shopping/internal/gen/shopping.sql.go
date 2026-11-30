@@ -249,6 +249,27 @@ func (q *Queries) DeleteStore(ctx context.Context, arg *DeleteStoreParams) (int6
 	return result.RowsAffected(), nil
 }
 
+const getOpenShoppingList = `-- name: GetOpenShoppingList :one
+select id, household_id, start_date, end_date, complete_time, create_time, update_time from shopping_lists where household_id = $1 and complete_time is null
+`
+
+// The household's open list, whose shopping isn't complete: it has one at
+// most.
+func (q *Queries) GetOpenShoppingList(ctx context.Context, householdID pgtype.UUID) (*ShoppingList, error) {
+	row := q.db.QueryRow(ctx, getOpenShoppingList, householdID)
+	var i ShoppingList
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.StartDate,
+		&i.EndDate,
+		&i.CompleteTime,
+		&i.CreateTime,
+		&i.UpdateTime,
+	)
+	return &i, err
+}
+
 const getShoppingList = `-- name: GetShoppingList :one
 select id, household_id, start_date, end_date, complete_time, create_time, update_time from shopping_lists where id = $1 and household_id = $2
 `
@@ -592,6 +613,29 @@ func (q *Queries) SetShoppingItemChecked(ctx context.Context, arg *SetShoppingIt
 		&i.StoreName,
 	)
 	return &i, err
+}
+
+const setShoppingListDates = `-- name: SetShoppingListDates :exec
+update shopping_lists set start_date = $1, end_date = $2
+where id = $3 and household_id = $4 and complete_time is null
+`
+
+type SetShoppingListDatesParams struct {
+	StartDate   pgtype.Date
+	EndDate     pgtype.Date
+	ID          pgtype.UUID
+	HouseholdID pgtype.UUID
+}
+
+// Changes the dates of a list, unless it's complete.
+func (q *Queries) SetShoppingListDates(ctx context.Context, arg *SetShoppingListDatesParams) error {
+	_, err := q.db.Exec(ctx, setShoppingListDates,
+		arg.StartDate,
+		arg.EndDate,
+		arg.ID,
+		arg.HouseholdID,
+	)
+	return err
 }
 
 const touchShoppingList = `-- name: TouchShoppingList :execrows
