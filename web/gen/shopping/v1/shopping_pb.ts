@@ -1079,7 +1079,9 @@ export const ShoppingService: GenService<{
    * they'd run out of, like a daily glass of juice. Amounts are rounded up
    * to whole packs, or pieces for foods planned in pieces. Each item goes
    * to its food's preferred store, or the main store, and is flagged top_up
-   * if it won't keep from the shop until it's needed.
+   * if it won't keep from the shop until it's needed. The items added by
+   * hand to the household's last list and not checked are carried over,
+   * so they're bought on a later shop until checked or deleted.
    *
    * A household has one open list at most, whose shopping isn't complete,
    * so it fails with FAILED_PRECONDITION while there is one: update it
