@@ -237,15 +237,64 @@ func (s *Service) CreateShoppingList(ctx context.Context, req *shoppingv1.Create
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return nil, s.toConnectError(ctx, err, "failed to create shopping list", "")
 	}
+	// The items added by hand to the last list and not ticked are read
+	// alongside generating, to carry them over.
+	var carried []*shopping.Item
+	var carriedErr error
+	var wg sync.WaitGroup
+	wg.Go(func() { carried, carriedErr = s.carriedItems(ctx, user.HouseholdID()) })
 	items, err := s.generate(ctx, user.HouseholdID(), start, end)
+	wg.Wait()
+	if err == nil {
+		err = carriedErr
+	}
 	if err != nil {
 		return nil, s.toConnectError(ctx, err, "failed to generate shopping list", "")
 	}
+	items = append(items, carried...)
 	list, _, err := s.shopping.CreateList(ctx, &shopping.List{HouseholdID: user.HouseholdID(), StartDate: start, EndDate: end}, items)
 	if err != nil {
 		return nil, s.toConnectError(ctx, err, "failed to create shopping list", "")
 	}
 	return shoppingv1.CreateShoppingListResponse_builder{List: listToProto(list)}.Build(), nil
+}
+
+// carriedItems returns the items added by hand to the household's last
+// list and not ticked, like decaf tea that wasn't in the store, to add to
+// its next list, which hands them on in turn: they're bought on a later
+// shop, until they're ticked or deleted. Each is a copy, not ticked, with
+// its amount, store and note.
+func (s *Service) carriedItems(ctx context.Context, householdID pgtype.UUID) ([]*shopping.Item, error) {
+	lists, err := s.shopping.ListLists(ctx, householdID, 1, 0)
+	if err != nil || len(lists) == 0 {
+		return nil, err
+	}
+	last, _, err := s.shopping.GetList(ctx, householdID, lists[0].ID)
+	if errors.Is(err, store.ErrNotFound) {
+		// It was deleted since: there's nothing to carry over.
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var carried []*shopping.Item
+	for _, it := range last.Items {
+		if it.Manual && !it.Checked {
+			carried = append(carried, &shopping.Item{
+				HouseholdID:  householdID,
+				FoodID:       it.FoodID,
+				Name:         it.Name,
+				Grams:        it.Grams,
+				Packages:     it.Packages,
+				AmountText:   it.AmountText,
+				StoreID:      it.StoreID,
+				StoreSection: it.StoreSection,
+				Note:         it.Note,
+				Manual:       true,
+			})
+		}
+	}
+	return carried, nil
 }
 
 // parseListDates parses a list's start and end dates, with an empty end

@@ -350,6 +350,13 @@ func TestShopping(t *testing.T) {
 	}
 	_, err = e.shopping.DeleteItem(ctx, shoppingv1.DeleteItemRequest_builder{Id: soap.GetItem().GetId()}.Build())
 	wantCode(t, err, connect.CodeNotFound)
+	// Decaf tea, added by hand and not found in the store, is left
+	// unchecked, to carry over to the next list.
+	if _, err := e.shopping.AddManualItem(ctx, shoppingv1.AddManualItemRequest_builder{
+		ListId: list.GetId(), Text: new("Decaf tea"), AmountText: "1 box", Note: "Earl Grey",
+	}.Build()); err != nil {
+		t.Fatalf("AddManualItem: %v", err)
+	}
 
 	// Check off the soy milk and the salt too, and complete the shopping:
 	// the chickpeas and soy milk go into the pantry, expiring after their
@@ -390,13 +397,18 @@ func TestShopping(t *testing.T) {
 	wantCode(t, err, connect.CodeFailedPrecondition)
 
 	// The next list, shopping on Saturday for a week, uses what was bought
-	// and the curry's leftovers aren't bought again.
+	// and the curry's leftovers aren't bought again. Of the items added by
+	// hand, the decaf tea is carried over, unchecked, with its note; the
+	// salt was checked and the dish soap deleted, so they aren't.
 	next, err := e.shopping.CreateShoppingList(ctx, shoppingv1.CreateShoppingListRequest_builder{StartDate: saturday, EndDate: "2026-11-09"}.Build())
 	if err != nil {
 		t.Fatalf("CreateShoppingList: %v", err)
 	}
-	if got := shoppingLines(next.GetList()); len(got) != 0 {
-		t.Errorf("got %v, want nothing to buy, as the soy milk is in stock", got)
+	if got, want := shoppingLines(next.GetList()), []string{"Supermarket · Decaf tea · 1 box"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want only the decaf tea carried over, as the soy milk is in stock", got)
+	}
+	if tea := itemNamed(t, next.GetList(), "Decaf tea", false); !tea.GetManual() || tea.GetNote() != "Earl Grey" {
+		t.Errorf("got %v, want the decaf tea added by hand, with its note", tea)
 	}
 	lists, err := e.shopping.ListShoppingLists(ctx, shoppingv1.ListShoppingListsRequest_builder{PageSize: 1}.Build())
 	if err != nil {
@@ -409,7 +421,7 @@ func TestShopping(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListShoppingLists: %v", err)
 	}
-	if got := lists.GetLists(); len(got) != 1 || got[0].GetId() != list.GetId() || got[0].GetItemCount() != 7 ||
+	if got := lists.GetLists(); len(got) != 1 || got[0].GetId() != list.GetId() || got[0].GetItemCount() != 8 ||
 		got[0].GetCheckedCount() != 3 || got[0].GetTopUpCount() != 1 || !got[0].GetComplete() || lists.GetNextPageToken() != "" {
 		t.Errorf("got %v, want the first list, last", lists)
 	}
