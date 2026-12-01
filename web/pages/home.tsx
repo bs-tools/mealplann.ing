@@ -1,5 +1,6 @@
 import AccountMenu from "@components/header/account-menu";
 import Loading from "@components/loading";
+import DayTotals from "@components/plan/day-totals";
 import EatingTimeDialog from "@components/plan/eating-time-dialog";
 import PlanMealDialog from "@components/plan/plan-meal-dialog";
 import type { MealRow, RowSlot } from "@components/plan/plan-rows";
@@ -668,7 +669,11 @@ const HomePage: React.FC<HomePageProps> = ({ user }) => {
         </EmptyState>
       ) : (
         <>
-          {/* Each person's day against their targets, then what else is off. */}
+          {/*
+           * Each person's day: its totals, or against their targets with the
+           * goals on, then what else is off.
+           */}
+          {!goals && <DayTotals days={days} />}
           {goals &&
             days.map((day) => {
               const targets =
