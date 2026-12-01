@@ -55,7 +55,12 @@ func TestMissingFoods(t *testing.T) {
 	// A cook of yesterday is still to come where it's earlier than in UTC,
 	// and is checked against the pantry too, even in a week that ended
 	// yesterday, as it does on a Monday: the pantry was once left unread
-	// for that week, listing every food as missing.
+	// for that week, listing every food as missing. The pantry has tofu
+	// for both cooks, as two cooks of a recipe in a week share what's
+	// missing for it.
+	if _, err := e.pantry.AddToPantry(ctx, pantryv1.AddToPantryRequest_builder{FoodId: tofu.GetId(), Amount: 400, Unit: grams}.Build()); err != nil {
+		t.Fatalf("AddToPantry: %v", err)
+	}
 	yesterday := today.AddDate(0, 0, -1)
 	cooked, err := e.plans.CreateCook(ctx, plansv1.CreateCookRequest_builder{
 		Cook: plansv1.Cook_builder{RecipeId: created.GetRecipe().GetId(), Date: yesterday.Format(time.DateOnly), Servings: 2}.Build(),
