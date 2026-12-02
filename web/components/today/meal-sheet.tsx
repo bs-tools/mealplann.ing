@@ -111,6 +111,34 @@ const MealSheet: React.FC<MealSheetProps> = ({
   ];
   const eaten =
     mealPortions.length > 0 && mealPortions.every((portion) => portion.eaten);
+  /*
+   * Whose meal it is, named when the household has others, as the sheet
+   * shows one person's portions and nutrition; and who has the same at
+   * it, as marking it eaten covers them too.
+   */
+  const household = (
+    week.days.find((other) => other.date === date)?.people ?? []
+  ).length;
+  const owner = household > 1 ? `${day.personName}'s ` : "";
+  const title =
+    et === undefined || et.name === ""
+      ? `${owner === "" ? "This" : owner}meal`
+      : `${owner}${owner === "" ? et.name : et.name.toLowerCase()}`;
+  const mine = new Set(portions.map((portion) => portion.name));
+  const sharedWith = others
+    .filter((other) => {
+      const theirs = new Set(other.portions.map((portion) => portion.name));
+      return (
+        theirs.size === mine.size && [...theirs].every((name) => mine.has(name))
+      );
+    })
+    .map((other) => other.name);
+  const subtitle = [
+    et?.time ?? "",
+    sharedWith.length > 0 ? `Shared with ${formatList(sharedWith)}` : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" · ");
   // The meal's cooks of the day that aren't marked cooked yet.
   const toCook = [...week.earlierLeftovers, ...week.cooks].filter(
     (other) =>
@@ -178,6 +206,11 @@ const MealSheet: React.FC<MealSheetProps> = ({
           </div>
           {portions.length > 0 && (
             <div className="flex flex-col gap-3 pb-3">
+              {owner !== "" && (
+                <p className="text-xs font-bold tracking-[0.08em] text-muted uppercase">
+                  {day.personName}&apos;s portion
+                </p>
+              )}
               <Plate nutrients={planned.nutrients} />
               {et !== undefined &&
                 portions.some((portion) => portion.cookId !== "") && (
@@ -361,10 +394,10 @@ const MealSheet: React.FC<MealSheetProps> = ({
   }
 
   return (
-    <Modal open onClose={onClose} title={et?.name ?? "This meal"}>
+    <Modal open onClose={onClose} title={title}>
       <div className="flex flex-col gap-3">
-        {et !== undefined && et.time !== "" && (
-          <p className="-mt-2 text-sm text-muted">{et.time}</p>
+        {subtitle !== "" && (
+          <p className="-mt-2 text-sm text-muted">{subtitle}</p>
         )}
         {content}
         <ErrorText error={change.error} />
