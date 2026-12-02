@@ -148,7 +148,11 @@ func NewServer(log *slog.Logger, report *errreport.Reporter, services ...Service
 		// Capabilities drops the SDK's default logging capability, so it's
 		// set too.
 		Capabilities: &mcp.ServerCapabilities{
-			Tools:   &mcp.ToolCapabilities{},
+			Tools: &mcp.ToolCapabilities{},
+			// Logging is deprecated as of protocol version 2026-07-28
+			// (SEP-2577), but still works, and is kept as the SDK's default
+			// advertised it.
+			//lint:ignore SA1019 Kept as before, see above.
 			Logging: &mcp.LoggingCapabilities{},
 		},
 	})

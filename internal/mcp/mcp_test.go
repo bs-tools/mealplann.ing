@@ -335,6 +335,7 @@ func TestInstructions(t *testing.T) {
 	// say it can: clients would hold a stream open for the changes, which
 	// keeps the server's instance billed while they're connected. Logging
 	// stays advertised.
+	//lint:ignore SA1019 Logging is deprecated, but still advertised, as before.
 	if caps := initRes.Capabilities; caps == nil || caps.Tools == nil || caps.Tools.ListChanged || caps.Logging == nil {
 		t.Errorf("capabilities = %+v, want tools without listChanged, and logging", caps)
 	}
