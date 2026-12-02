@@ -331,6 +331,13 @@ func TestInstructions(t *testing.T) {
 	if initRes.ServerInfo.Name != "mealplanning" {
 		t.Errorf("server name = %q, want mealplanning", initRes.ServerInfo.Name)
 	}
+	// The tool list never changes while the server runs, so it doesn't
+	// say it can: clients would hold a stream open for the changes, which
+	// keeps the server's instance billed while they're connected. Logging
+	// stays advertised.
+	if caps := initRes.Capabilities; caps == nil || caps.Tools == nil || caps.Tools.ListChanged || caps.Logging == nil {
+		t.Errorf("capabilities = %+v, want tools without listChanged, and logging", caps)
+	}
 	// The instructions summarize each service, short enough that clients
 	// don't cut them off, and give the tool list's version.
 	if n := len(initRes.Instructions); n > 4000 {
