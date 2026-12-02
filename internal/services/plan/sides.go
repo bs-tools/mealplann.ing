@@ -362,7 +362,7 @@ func sideReason(c *sideCandidate, base []fixWarning, proteinShort float64) strin
 	if cleared := len(base) - len(c.warnings); cleared > 0 {
 		return fmt.Sprintf("clears %d of the day's warnings", cleared)
 	}
-	return fmt.Sprintf("adds %s kcal and %s g protein, within the rules and targets",
+	return fmt.Sprintf("adds %s kcal and %s g protein",
 		formatNumber(math.Round(amountOf(&c.added, nutrition.EnergyKcal))), formatNumber(math.Round(protein)))
 }
 
