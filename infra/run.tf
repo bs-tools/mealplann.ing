@@ -64,8 +64,7 @@ resource "google_cloud_run_v2_service" "app" {
 
       dynamic "env" {
         for_each = {
-          MEALPLANNING_DATABASE_URL          = "database-url"
-          MEALPLANNING_ADMIN_BOOTSTRAP_TOKEN = "admin-bootstrap-token"
+          MEALPLANNING_DATABASE_URL = "database-url"
         }
         content {
           name = env.key
