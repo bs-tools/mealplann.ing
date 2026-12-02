@@ -295,7 +295,7 @@ Once, in order:
    $ gcloud services enable cloudresourcemanager.googleapis.com serviceusage.googleapis.com iam.googleapis.com --project <project>
    ```
 
-5. Apply without the service, which needs the secrets' values first:
+5. Apply without the service, which needs the secret's value first:
 
    ```sh
    $ make infra-apply ARGS="-var service_enabled=false"
@@ -312,7 +312,7 @@ Once, in order:
    $ gcloud billing accounts add-iam-policy-binding <billing account> --member serviceAccount:github-terraform-plan@<project>.iam.gserviceaccount.com --role roles/billing.viewer
    ```
 
-7. Add the secrets' values, see [Secrets](#secrets).
+7. Add the secret's value, see [Secrets](#secrets).
 8. Set the repository variables `GCP_PROJECT_ID` and `GCP_PROJECT_NUMBER`
    with `make github-apply`, see [Repository settings](#repository-settings),
    or by hand under Settings → Secrets and variables → Actions → Variables.
@@ -320,15 +320,15 @@ Once, in order:
    its service accounts.
 9. Merge to `main`, or rerun CI on it: the deploy job builds the image and
    creates the service.
-10. Set up the [custom domain](#custom-domain), then create the first
-   administrator on it.
+10. Set up the [custom domain](#custom-domain), then
+    [create the first administrator](#the-first-administrator) on it.
 11. [Import the reference foods](#importing-the-reference-foods): the
     Canadian Nutrient File and FoodData Central.
 
 ### Secrets
 
-Secrets are created by Terraform, but their values are added by hand so they
-aren't stored in the Terraform state:
+The secret is created by Terraform, but its value is added by hand so it
+isn't stored in the Terraform state:
 
 - `database-url`: the direct (not pooled) Neon connection string, as
   migrations need session advisory locks.
@@ -337,16 +337,27 @@ aren't stored in the Terraform state:
   $ pbpaste | gcloud secrets versions add database-url --data-file=- --project <project>
   ```
 
-- `admin-bootstrap-token`: works as an invitation to create the first
-  administrator at `/invite#<token>`, until there is one.
+### The first administrator
 
-  ```sh
-  $ openssl rand -hex 24 | gcloud secrets versions add admin-bootstrap-token --data-file=- --project <project>
-  $ gcloud secrets versions access latest --secret admin-bootstrap-token --project <project>
-  ```
+The server's `-admin-bootstrap-token` flag (`MEALPLANNING_ADMIN_BOOTSTRAP_TOKEN`)
+works as an invitation to create the first administrator at
+`/invite#<token>`, until there is one. It's only needed once, so it isn't a
+secret in Terraform, which would keep a secret version, and its cost, for
+good: set it on the service by hand, create the administrator, then remove
+it. The next deploy removes it too, as Terraform doesn't set it.
 
-  Passkeys are bound to the domain, so create the administrator on the
-  domain you'll use.
+```sh
+$ token=$(openssl rand -hex 24)
+$ gcloud run services update foodplanning --region <region> --project <project> --update-env-vars MEALPLANNING_ADMIN_BOOTSTRAP_TOKEN=$token
+$ echo "https://<domain>/invite#$token"
+```
+
+Open the link and register a passkey. Passkeys are bound to the domain, so
+create the administrator on the domain you'll use. Then remove the token:
+
+```sh
+$ gcloud run services update foodplanning --region <region> --project <project> --remove-env-vars MEALPLANNING_ADMIN_BOOTSTRAP_TOKEN
+```
 
 ### Repository settings
 

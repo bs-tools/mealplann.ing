@@ -78,9 +78,12 @@ resource "google_service_account" "run" {
 }
 
 # Secrets are created here, but their values are added by hand so they
-# aren't stored in the Terraform state. See the README.
+# aren't stored in the Terraform state. See the README. The admin bootstrap
+# token isn't one: it's only needed once, to create the first
+# administrator, and a secret's version would count against Secret
+# Manager's free tier for good, so it's set on the service by hand instead.
 resource "google_secret_manager_secret" "secrets" {
-  for_each  = toset(["database-url", "admin-bootstrap-token"])
+  for_each  = toset(["database-url"])
   secret_id = each.value
   replication {
     auto {}
