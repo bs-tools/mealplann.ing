@@ -335,6 +335,11 @@ interface HouseholdDayProps {
   week: GetWeekResponse;
   // Opens someone's eating time, planned or not.
   onOpen: (slot: RowSlot) => void;
+  /*
+   * MyPersonId is the person the signed-in user is, empty if none: a
+   * shared meal opens at their portion.
+   */
+  myPersonId: string;
   // Plans a shared meal for those at it.
   onPlan: (meal: HouseholdMeal) => void;
 }
@@ -352,6 +357,7 @@ const HouseholdDay: React.FC<HouseholdDayProps> = ({
   week,
   onOpen,
   onPlan,
+  myPersonId,
 }) => {
   const { people } = day;
   const columns = {
@@ -440,7 +446,15 @@ const HouseholdDay: React.FC<HouseholdDayProps> = ({
                 </span>
                 {same && filled[0] !== undefined && (
                   <div style={{ gridColumn: `span ${people.length}` }}>
-                    <MealCell slot={filled[0]} date={date} onOpen={onOpen} />
+                    <MealCell
+                      slot={
+                        filled.find(
+                          (slot) => slot.person.personId === myPersonId
+                        ) ?? filled[0]
+                      }
+                      date={date}
+                      onOpen={onOpen}
+                    />
                   </div>
                 )}
                 {!same &&
@@ -752,6 +766,10 @@ const HomePage: React.FC<HomePageProps> = ({ user }) => {
               });
             }}
             onPlan={setPlanning}
+            myPersonId={
+              people.data.people.find((person) => person.userId === user.id)
+                ?.id ?? ""
+            }
           />
           {days.some((day) =>
             day.eatingTimes.some(
@@ -826,6 +844,17 @@ const HomePage: React.FC<HomePageProps> = ({ user }) => {
               date={now}
               today={now}
               onClose={close}
+              onSwitch={(personId) => {
+                const shared = openedMeal.eatingTime?.meal;
+                const theirs = days
+                  .find((day) => day.personId === personId)
+                  ?.eatingTimes.find(
+                    (planned) => planned.eatingTime?.meal === shared
+                  );
+                if (theirs?.eatingTime !== undefined) {
+                  setOpenMeal({ eatingTimeId: theirs.eatingTime.id, personId });
+                }
+              }}
             />
           );
         })()}
