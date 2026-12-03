@@ -54,6 +54,11 @@ interface MealSheetProps {
   date: string;
   today: string;
   onClose: () => void;
+  /*
+   * Opens another person's portion of the same shared meal, to change
+   * theirs; without it, the sheet only shows the person's own.
+   */
+  onSwitch?: ((personId: string) => void) | undefined;
 }
 
 /**
@@ -69,6 +74,7 @@ const MealSheet: React.FC<MealSheetProps> = ({
   date,
   today,
   onClose,
+  onSwitch,
 }) => {
   const queryClient = useQueryClient();
   const transport = useTransport();
@@ -103,7 +109,13 @@ const MealSheet: React.FC<MealSheetProps> = ({
               .flatMap((other) => other.portions);
             return theirs.length === 0
               ? []
-              : [{ name: person.personName, portions: theirs }];
+              : [
+                  {
+                    id: person.personId,
+                    name: person.personName,
+                    portions: theirs,
+                  },
+                ];
           });
   const mealPortions = [
     ...portions,
@@ -398,6 +410,41 @@ const MealSheet: React.FC<MealSheetProps> = ({
       <div className="flex flex-col gap-3">
         {subtitle !== "" && (
           <p className="-mt-2 text-sm text-muted">{subtitle}</p>
+        )}
+        {/* At a meal with others, whose portion to see and change. */}
+        {onSwitch !== undefined && others.length > 0 && step === "actions" && (
+          <div
+            className="grid rounded-xl bg-ground-dark p-1 text-sm"
+            style={{
+              gridTemplateColumns: `repeat(${others.length + 1}, minmax(0, 1fr))`,
+            }}
+            role="group"
+            aria-label="Whose portion"
+          >
+            {(week.days.find((other) => other.date === date)?.people ?? [])
+              .filter(
+                (person) =>
+                  person.personId === day.personId ||
+                  others.some((other) => other.id === person.personId)
+              )
+              .map((person) => (
+                <button
+                  key={person.personId}
+                  type="button"
+                  aria-pressed={person.personId === day.personId}
+                  className={`truncate rounded-lg px-3 py-2 ${
+                    person.personId === day.personId
+                      ? "bg-white font-bold text-ink-soft shadow-sm"
+                      : "text-muted"
+                  }`}
+                  onClick={() => {
+                    onSwitch(person.personId);
+                  }}
+                >
+                  {person.personName}
+                </button>
+              ))}
+          </div>
         )}
         {content}
         <ErrorText error={change.error} />
