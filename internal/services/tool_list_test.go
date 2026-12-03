@@ -8,8 +8,11 @@ import (
 // maxToolListBytes is the most the MCP tool list may weigh. Clients cache
 // it, and once it grew past half a megabyte, agents were left with schemas
 // weeks old even after reconnecting, most likely as their clients' refresh
-// failed on its size, so it's kept well under that.
-const maxToolListBytes = 250_000
+// failed on its size, so it's kept well under that. Every client sends
+// tools/list when it connects, and its bytes are most of the server's
+// outgoing traffic, so it's kept near its size, about 217 kB, to notice
+// growth.
+const maxToolListBytes = 230_000
 
 // TestToolListSize checks that the MCP tool list stays small enough for
 // clients to refresh: without output schemas, which GetHelp gives.

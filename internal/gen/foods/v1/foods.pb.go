@@ -290,34 +290,28 @@ type AmountUnit int32
 
 const (
 	AmountUnit_AMOUNT_UNIT_UNSPECIFIED AmountUnit = 0
-	// Grams. Use the unit the recipe gives, like grams or tablespoons.
+	// Grams. Use the unit the recipe gives.
 	AmountUnit_AMOUNT_UNIT_GRAMS AmountUnit = 1
-	// Milliliters, for liquids, e.g. 250 ml of soy milk.
+	// Milliliters, for liquids.
 	AmountUnit_AMOUNT_UNIT_MILLILITERS AmountUnit = 2
-	// Pieces, e.g. 2 onions or 3 cloves of garlic.
+	// Pieces, like 2 onions.
 	AmountUnit_AMOUNT_UNIT_PIECES AmountUnit = 3
-	// Packages, e.g. a block of tofu or a can of beans: the food's
-	// package_grams each. A food without package_grams can't be weighed in
-	// them.
+	// Packages, like a block of tofu: package_grams each, so a food needs it.
 	AmountUnit_AMOUNT_UNIT_PACKAGES AmountUnit = 11
-	// The kitchen units below are converted to milliliters or grams, and a
-	// recipe's ingredients keep the one they're entered in, to show them as
-	// written, like 1 tablespoon of oil rather than 15 ml. Elsewhere they're
-	// returned converted.
-	//
-	// Teaspoons, of 5 ml.
+	// 5 ml. This and the kitchen units after it are converted to ml or g;
+	// recipe ingredients keep them as entered, to show them as written.
 	AmountUnit_AMOUNT_UNIT_TEASPOONS AmountUnit = 4
-	// Tablespoons, of 15 ml.
+	// 15 ml.
 	AmountUnit_AMOUNT_UNIT_TABLESPOONS AmountUnit = 5
-	// US cups, of 240 ml.
+	// US cups, 240 ml.
 	AmountUnit_AMOUNT_UNIT_CUPS AmountUnit = 6
-	// Liters, of 1000 ml.
+	// 1000 ml.
 	AmountUnit_AMOUNT_UNIT_LITERS AmountUnit = 7
-	// Kilograms, of 1000 g.
+	// 1000 g.
 	AmountUnit_AMOUNT_UNIT_KILOGRAMS AmountUnit = 8
-	// Ounces by weight, of 28.35 g.
+	// By weight, 28.35 g.
 	AmountUnit_AMOUNT_UNIT_OUNCES AmountUnit = 9
-	// Pounds, of 453.6 g.
+	// 453.6 g.
 	AmountUnit_AMOUNT_UNIT_POUNDS AmountUnit = 10
 )
 

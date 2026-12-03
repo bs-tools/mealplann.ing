@@ -48,18 +48,26 @@ type schemaBuilder struct {
 	// visiting holds the messages currently being generated, to guard
 	// against infinite recursion in recursive messages.
 	visiting map[protoreflect.FullName]bool
+	// enums holds the JSON name of the first field of each enum in the
+	// schema, whose description lists the enum's values. Later fields of
+	// the enum refer to it rather than list them again: the tool list is
+	// read by every client that connects, and an enum like the amount
+	// units is used by many fields of a tool.
+	enums map[protoreflect.FullName]string
+	// current is the JSON name of the field being generated.
+	current string
 }
 
 // newInputSchema returns the schema of a tool input message.
 func newInputSchema(md protoreflect.MessageDescriptor) *jsonschema.Schema {
-	b := &schemaBuilder{input: true, visiting: map[protoreflect.FullName]bool{}}
+	b := &schemaBuilder{input: true, visiting: map[protoreflect.FullName]bool{}, enums: map[protoreflect.FullName]string{}}
 	return b.message(md)
 }
 
 // newOutputSchema returns the schema of a tool output message, as encoded by
 // protojson.Marshal.
 func newOutputSchema(md protoreflect.MessageDescriptor) *jsonschema.Schema {
-	b := &schemaBuilder{input: false, visiting: map[protoreflect.FullName]bool{}}
+	b := &schemaBuilder{input: false, visiting: map[protoreflect.FullName]bool{}, enums: map[protoreflect.FullName]string{}}
 	s := b.message(md)
 	// Top-level images are returned as image content, not in the JSON.
 	fields := md.Fields()
@@ -115,6 +123,9 @@ func (b *schemaBuilder) field(fd protoreflect.FieldDescriptor) *jsonschema.Schem
 		s     *jsonschema.Schema
 		notes []string
 	)
+	outer := b.current
+	b.current = fd.JSONName()
+	defer func() { b.current = outer }()
 	switch {
 	case fd.IsMap():
 		value, note := b.singular(fd.MapValue())
@@ -125,6 +136,11 @@ func (b *schemaBuilder) field(fd protoreflect.FieldDescriptor) *jsonschema.Schem
 		notes = append(notes, note, mapKeyNote(fd.MapKey()))
 	case fd.IsList():
 		item, note := b.singular(fd)
+		// A described list's items don't repeat their message's
+		// description, as a singular field doesn't.
+		if apidesc.Comment(fd) != "" {
+			item.Description = ""
+		}
 		s = &jsonschema.Schema{
 			Type:  typeArray,
 			Items: item,
@@ -249,6 +265,10 @@ func (b *schemaBuilder) enum(ed protoreflect.EnumDescriptor) (*jsonschema.Schema
 		return &jsonschema.Schema{Type: typeNull}, ""
 	}
 	s := &jsonschema.Schema{Type: typeString}
+	first, described := b.enums[ed.FullName()]
+	if !described {
+		b.enums[ed.FullName()] = b.current
+	}
 	var lines []string
 	values := ed.Values()
 	for i := range values.Len() {
@@ -266,6 +286,9 @@ func (b *schemaBuilder) enum(ed protoreflect.EnumDescriptor) (*jsonschema.Schema
 		if comment := apidesc.Comment(v); comment != "" && v.Number() != 0 {
 			lines = append(lines, fmt.Sprintf("- %s: %s", v.Name(), comment))
 		}
+	}
+	if described && len(lines) > 0 {
+		return s, fmt.Sprintf("Its values are described at %q.", first)
 	}
 	return s, strings.Join(lines, "\n")
 }

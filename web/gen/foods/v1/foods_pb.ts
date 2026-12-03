@@ -1368,84 +1368,78 @@ export enum AmountUnit {
   UNSPECIFIED = 0,
 
   /**
-   * Grams. Use the unit the recipe gives, like grams or tablespoons.
+   * Grams. Use the unit the recipe gives.
    *
    * @generated from enum value: AMOUNT_UNIT_GRAMS = 1;
    */
   GRAMS = 1,
 
   /**
-   * Milliliters, for liquids, e.g. 250 ml of soy milk.
+   * Milliliters, for liquids.
    *
    * @generated from enum value: AMOUNT_UNIT_MILLILITERS = 2;
    */
   MILLILITERS = 2,
 
   /**
-   * Pieces, e.g. 2 onions or 3 cloves of garlic.
+   * Pieces, like 2 onions.
    *
    * @generated from enum value: AMOUNT_UNIT_PIECES = 3;
    */
   PIECES = 3,
 
   /**
-   * Packages, e.g. a block of tofu or a can of beans: the food's
-   * package_grams each. A food without package_grams can't be weighed in
-   * them.
+   * Packages, like a block of tofu: package_grams each, so a food needs it.
    *
    * @generated from enum value: AMOUNT_UNIT_PACKAGES = 11;
    */
   PACKAGES = 11,
 
   /**
-   * The kitchen units below are converted to milliliters or grams, and a
-   * recipe's ingredients keep the one they're entered in, to show them as
-   * written, like 1 tablespoon of oil rather than 15 ml. Elsewhere they're
-   * returned converted.
-   *
-   * Teaspoons, of 5 ml.
+   * 5 ml. This and the kitchen units after it are converted to ml or g;
+   * recipe ingredients keep them as entered, to show them as written.
    *
    * @generated from enum value: AMOUNT_UNIT_TEASPOONS = 4;
    */
   TEASPOONS = 4,
 
   /**
-   * Tablespoons, of 15 ml.
+   * 15 ml.
    *
    * @generated from enum value: AMOUNT_UNIT_TABLESPOONS = 5;
    */
   TABLESPOONS = 5,
 
   /**
-   * US cups, of 240 ml.
+   * US cups, 240 ml.
    *
    * @generated from enum value: AMOUNT_UNIT_CUPS = 6;
    */
   CUPS = 6,
 
   /**
-   * Liters, of 1000 ml.
+   * 1000 ml.
    *
    * @generated from enum value: AMOUNT_UNIT_LITERS = 7;
    */
   LITERS = 7,
 
   /**
-   * Kilograms, of 1000 g.
+   * 1000 g.
    *
    * @generated from enum value: AMOUNT_UNIT_KILOGRAMS = 8;
    */
   KILOGRAMS = 8,
 
   /**
-   * Ounces by weight, of 28.35 g.
+   * By weight, 28.35 g.
    *
    * @generated from enum value: AMOUNT_UNIT_OUNCES = 9;
    */
   OUNCES = 9,
 
   /**
-   * Pounds, of 453.6 g.
+   * 453.6 g.
    *
    * @generated from enum value: AMOUNT_UNIT_POUNDS = 10;
    */
