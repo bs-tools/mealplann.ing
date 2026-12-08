@@ -355,9 +355,12 @@ func withComponentFoods(in *Input, left map[pgtype.UUID]float64) []Need {
 // made with an alternative it has enough of instead, like extra firm tofu
 // for a recipe of firm or extra firm, so what's in stock is used before
 // more is bought. Needs are taken in order, each from what the ones before
-// left of the pantry, by weight, whatever the lots' use-by dates. A need
-// without alternatives, or whose own food the pantry has, or that no
-// alternative in Foods covers, is left as it is: its own food is bought.
+// left of the pantry, by weight, whatever the lots' use-by dates. A need no
+// one food covers is split between what's left of its own food and of its
+// alternatives, in order, like 90 g of ham slices and 20 g of turkey for
+// 110 g of bologna, as the pantry has enough of them together: only what
+// they don't cover is bought, of its own food. A need without
+// alternatives, or whose own food the pantry has, is left as it is.
 func withAlternatives(in *Input) []Need {
 	if !slices.ContainsFunc(in.Needs, func(n Need) bool { return len(n.Alternatives) > 0 || n.Instead != nil }) {
 		return in.Needs
@@ -367,30 +370,72 @@ func withAlternatives(in *Input) []Need {
 		left[lot.FoodID] += lot.Grams
 	}
 	needs := withComponentFoods(in, left)
-	for i := range needs {
-		n := &needs[i]
+	out := make([]Need, 0, len(needs))
+	for _, n := range needs {
 		f, ok := in.Foods[n.FoodID]
 		if !ok {
+			out = append(out, n)
 			continue
 		}
 		grams, ok := f.Nutrition().Grams(n.Amount, n.Unit)
-		if !ok {
+		if !ok || left[n.FoodID] >= grams-crumbGrams || len(n.Alternatives) == 0 {
+			if ok {
+				left[n.FoodID] = max(left[n.FoodID]-grams, 0)
+			}
+			out = append(out, n)
 			continue
 		}
-		if left[n.FoodID] < grams-crumbGrams {
-			for _, alternative := range n.Alternatives {
-				// It's used in its own amount, or the weight of the
-				// ingredient's own food.
-				instead, weighed := alternative.GramsFor(grams)
-				if _, known := in.Foods[alternative.FoodID]; known && weighed && left[alternative.FoodID] >= instead-crumbGrams {
-					n.FoodID, n.Amount, n.Unit, grams = alternative.FoodID, instead, nutrition.Grams, instead
-					break
-				}
-			}
-		}
-		left[n.FoodID] = max(left[n.FoodID]-grams, 0)
+		out = append(out, splitNeed(in, n, grams, left)...)
 	}
-	return needs
+	return out
+}
+
+// splitNeed returns a need of grams of a food the pantry is short of as
+// made with what's left: one alternative that covers it, or else what's
+// left of its own food and of each alternative in order, with the rest
+// of its own food, to buy. It takes them from left.
+func splitNeed(in *Input, n Need, grams float64, left map[pgtype.UUID]float64) []Need {
+	part := func(food pgtype.UUID, g float64) Need {
+		p := n
+		p.FoodID, p.Amount, p.Unit, p.Alternatives = food, g, nutrition.Grams, nil
+		return p
+	}
+	// One alternative that covers it all is used alone, rather than a mix.
+	for _, alternative := range n.Alternatives {
+		// It's used in its own amount, or the weight of the ingredient's
+		// own food.
+		instead, weighed := alternative.GramsFor(grams)
+		if _, known := in.Foods[alternative.FoodID]; known && weighed && left[alternative.FoodID] >= instead-crumbGrams {
+			left[alternative.FoodID] = max(left[alternative.FoodID]-instead, 0)
+			return []Need{part(alternative.FoodID, instead)}
+		}
+	}
+	// Otherwise its own food and the alternatives cover what they can, in
+	// order, each in proportion to its weight for the whole need.
+	var parts []Need
+	rest := grams
+	if own := min(left[n.FoodID], rest); own > crumbGrams {
+		parts = append(parts, part(n.FoodID, own))
+		left[n.FoodID] -= own
+		rest -= own
+	}
+	for _, alternative := range n.Alternatives {
+		whole, weighed := alternative.GramsFor(grams)
+		if _, known := in.Foods[alternative.FoodID]; !known || !weighed || whole <= 0 || rest <= crumbGrams {
+			continue
+		}
+		used := min(left[alternative.FoodID], whole*rest/grams)
+		if used <= crumbGrams {
+			continue
+		}
+		parts = append(parts, part(alternative.FoodID, used))
+		left[alternative.FoodID] -= used
+		rest -= used * grams / whole
+	}
+	if rest > crumbGrams || len(parts) == 0 {
+		parts = append(parts, part(n.FoodID, rest))
+	}
+	return parts
 }
 
 // itemOf returns the item to buy for some days' needs of a food, or nil if
