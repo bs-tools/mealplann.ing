@@ -373,3 +373,47 @@ func TestGenerateRestock(t *testing.T) {
 		})
 	}
 }
+
+// TestGenerateSplitsAlternatives checks that a need no one food covers is
+// split between what's left of its alternatives, like ham and turkey slices
+// for a sandwich of bologna, so nothing is bought while together they're
+// enough; that one alternative covering it is used alone; and that what they
+// don't cover is bought of the ingredient's own food.
+func TestGenerateSplitsAlternatives(t *testing.T) {
+	t.Parallel()
+	bologna := &foods.Food{ID: id(10), Name: "Veggie bologna"}
+	ham := &foods.Food{ID: id(11), Name: "Veggie ham"}
+	turkey := &foods.Food{ID: id(12), Name: "Veggie turkey"}
+	byID := map[pgtype.UUID]*foods.Food{bologna.ID: bologna, ham.ID: ham, turkey.ID: turkey}
+	sandwich := RecipeRef{ID: id(20), Name: "Deli sandwich"}
+	need := func(day string, grams float64) Need {
+		return Need{
+			FoodID: bologna.ID, Date: date(day), Amount: grams, Unit: nutrition.Grams, Recipe: sandwich,
+			Alternatives: []recipes.Alternative{{FoodID: ham.ID}, {FoodID: turkey.ID}},
+		}
+	}
+	lots := []*pantry.Item{{FoodID: ham.ID, Grams: 200}, {FoodID: turkey.ID, Grams: 312}}
+	// Four cooks of 110 g: ham, turkey, turkey, then the last 90 g of ham
+	// with 20 g of turkey. Nothing's bought.
+	got := Generate(&Input{
+		ShopDate: date("2026-12-08"),
+		Needs:    []Need{need("2026-12-08", 110), need("2026-12-09", 110), need("2026-12-10", 110), need("2026-12-11", 110)},
+		Foods:    byID, Lots: lots,
+	})
+	if len(got) != 0 {
+		t.Errorf("got %v, want nothing to buy, as the ham and turkey cover the bologna together", got)
+	}
+	// A fifth cook leaves 38 g short of both, so that much bologna is
+	// bought, for the sandwich.
+	got = Generate(&Input{
+		ShopDate: date("2026-12-08"),
+		Needs: []Need{
+			need("2026-12-08", 110), need("2026-12-09", 110), need("2026-12-10", 110), need("2026-12-11", 110),
+			need("2026-12-12", 110),
+		},
+		Foods: byID, Lots: lots,
+	})
+	if len(got) != 1 || got[0].FoodID != bologna.ID || got[0].NeededGrams != 38 || !slices.Equal(got[0].Recipes, []RecipeRef{sandwich}) {
+		t.Errorf("got %+v, want 38 g of bologna for the sandwich", got)
+	}
+}
