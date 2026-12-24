@@ -321,7 +321,7 @@ func coverFromPantry(days []*dayNeed, lots []*pantry.Item) {
 // pantry has a replacement food for, like canned beans for a pot of
 // beans, replaced by that food in the component's weight, taken from
 // left, in order. The needs of a component it has none of enough are kept.
-func withComponentFoods(in *Input, left map[pgtype.UUID]float64) []Need {
+func withComponentFoods(in *Input, left *stock) []Need {
 	replaced := map[*recipes.ComponentFoods]bool{}
 	needs := make([]Need, 0, len(in.Needs))
 	for _, n := range in.Needs {
@@ -335,8 +335,8 @@ func withComponentFoods(in *Input, left map[pgtype.UUID]float64) []Need {
 			done = false
 			for _, f := range inst.Foods {
 				grams := inst.GramsOf(f)
-				if _, known := in.Foods[f]; known && grams > 0 && left[f] >= grams-crumbGrams {
-					left[f] -= grams
+				if _, known := in.Foods[f]; known && grams > 0 && left.usable(f, n.Date) >= grams-crumbGrams {
+					left.take(f, grams, n.Date)
 					needs = append(needs, Need{FoodID: f, Date: n.Date, Amount: grams, Unit: nutrition.Grams, Recipe: n.Recipe})
 					done = true
 					break
@@ -355,7 +355,9 @@ func withComponentFoods(in *Input, left map[pgtype.UUID]float64) []Need {
 // made with an alternative it has enough of instead, like extra firm tofu
 // for a recipe of firm or extra firm, so what's in stock is used before
 // more is bought. Needs are taken in order, each from what the ones before
-// left of the pantry, by weight, whatever the lots' use-by dates. A need no
+// left of the pantry, by weight, of the lots still good on its date, as
+// covering it does: an expired lot of a need's own food doesn't keep its
+// alternatives from being used. A need no
 // one food covers is split between what's left of its own food and of its
 // alternatives, in order, like 90 g of ham slices and 20 g of turkey for
 // 110 g of bologna, as the pantry has enough of them together: only what
@@ -365,10 +367,7 @@ func withAlternatives(in *Input) []Need {
 	if !slices.ContainsFunc(in.Needs, func(n Need) bool { return len(n.Alternatives) > 0 || n.Instead != nil }) {
 		return in.Needs
 	}
-	left := map[pgtype.UUID]float64{}
-	for _, lot := range in.Lots {
-		left[lot.FoodID] += lot.Grams
-	}
+	left := newStock(in.Lots)
 	needs := withComponentFoods(in, left)
 	out := make([]Need, 0, len(needs))
 	for _, n := range needs {
@@ -378,9 +377,9 @@ func withAlternatives(in *Input) []Need {
 			continue
 		}
 		grams, ok := f.Nutrition().Grams(n.Amount, n.Unit)
-		if !ok || left[n.FoodID] >= grams-crumbGrams || len(n.Alternatives) == 0 {
+		if !ok || left.usable(n.FoodID, n.Date) >= grams-crumbGrams || len(n.Alternatives) == 0 {
 			if ok {
-				left[n.FoodID] = max(left[n.FoodID]-grams, 0)
+				left.take(n.FoodID, grams, n.Date)
 			}
 			out = append(out, n)
 			continue
@@ -394,7 +393,7 @@ func withAlternatives(in *Input) []Need {
 // made with what's left: one alternative that covers it, or else what's
 // left of its own food and of each alternative in order, with the rest
 // of its own food, to buy. It takes them from left.
-func splitNeed(in *Input, n Need, grams float64, left map[pgtype.UUID]float64) []Need {
+func splitNeed(in *Input, n Need, grams float64, left *stock) []Need {
 	part := func(food pgtype.UUID, g float64) Need {
 		p := n
 		p.FoodID, p.Amount, p.Unit, p.Alternatives = food, g, nutrition.Grams, nil
@@ -405,8 +404,8 @@ func splitNeed(in *Input, n Need, grams float64, left map[pgtype.UUID]float64) [
 		// It's used in its own amount, or the weight of the ingredient's
 		// own food.
 		instead, weighed := alternative.GramsFor(grams)
-		if _, known := in.Foods[alternative.FoodID]; known && weighed && left[alternative.FoodID] >= instead-crumbGrams {
-			left[alternative.FoodID] = max(left[alternative.FoodID]-instead, 0)
+		if _, known := in.Foods[alternative.FoodID]; known && weighed && left.usable(alternative.FoodID, n.Date) >= instead-crumbGrams {
+			left.take(alternative.FoodID, instead, n.Date)
 			return []Need{part(alternative.FoodID, instead)}
 		}
 	}
@@ -414,9 +413,9 @@ func splitNeed(in *Input, n Need, grams float64, left map[pgtype.UUID]float64) [
 	// order, each in proportion to its weight for the whole need.
 	var parts []Need
 	rest := grams
-	if own := min(left[n.FoodID], rest); own > crumbGrams {
+	if own := min(left.usable(n.FoodID, n.Date), rest); own > crumbGrams {
 		parts = append(parts, part(n.FoodID, own))
-		left[n.FoodID] -= own
+		left.take(n.FoodID, own, n.Date)
 		rest -= own
 	}
 	for _, alternative := range n.Alternatives {
@@ -424,18 +423,74 @@ func splitNeed(in *Input, n Need, grams float64, left map[pgtype.UUID]float64) [
 		if _, known := in.Foods[alternative.FoodID]; !known || !weighed || whole <= 0 || rest <= crumbGrams {
 			continue
 		}
-		used := min(left[alternative.FoodID], whole*rest/grams)
+		used := min(left.usable(alternative.FoodID, n.Date), whole*rest/grams)
 		if used <= crumbGrams {
 			continue
 		}
 		parts = append(parts, part(alternative.FoodID, used))
-		left[alternative.FoodID] -= used
+		left.take(alternative.FoodID, used, n.Date)
 		rest -= used * grams / whole
 	}
 	if rest > crumbGrams || len(parts) == 0 {
 		parts = append(parts, part(n.FoodID, rest))
 	}
 	return parts
+}
+
+// stock is what's left of the pantry's lots while needs are made with
+// alternatives, by food, each food's lots used first first.
+type stock struct {
+	lots map[pgtype.UUID][]*stockLot
+}
+
+// stockLot is what's left of a lot, and its use-by date, zero for none.
+type stockLot struct {
+	useBy time.Time
+	grams float64
+}
+
+func newStock(lots []*pantry.Item) *stock {
+	sorted := slices.Clone(lots)
+	pantry.SortByUseBy(sorted)
+	s := &stock{lots: map[pgtype.UUID][]*stockLot{}}
+	for _, lot := range sorted {
+		s.lots[lot.FoodID] = append(s.lots[lot.FoodID], &stockLot{useBy: lot.UseBy(), grams: lot.Grams})
+	}
+	return s
+}
+
+// good reports whether a lot can be used on a date: it has no use-by
+// date, or it isn't past it, as coverFromPantry counts it.
+func (l *stockLot) good(date time.Time) bool {
+	return l.useBy.IsZero() || !l.useBy.Before(date)
+}
+
+// usable returns the grams of a food left in lots that can be used on a
+// date.
+func (s *stock) usable(food pgtype.UUID, date time.Time) float64 {
+	var grams float64
+	for _, l := range s.lots[food] {
+		if l.good(date) {
+			grams += l.grams
+		}
+	}
+	return grams
+}
+
+// take takes grams of a food from its lots that can be used on a date,
+// those used first first, as much as they have.
+func (s *stock) take(food pgtype.UUID, grams float64, date time.Time) {
+	for _, l := range s.lots[food] {
+		if grams <= 0 {
+			return
+		}
+		if !l.good(date) {
+			continue
+		}
+		used := min(l.grams, grams)
+		l.grams -= used
+		grams -= used
+	}
 }
 
 // itemOf returns the item to buy for some days' needs of a food, or nil if
