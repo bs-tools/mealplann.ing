@@ -417,3 +417,28 @@ func TestGenerateSplitsAlternatives(t *testing.T) {
 		t.Errorf("got %+v, want 38 g of bologna for the sandwich", got)
 	}
 }
+
+// TestGenerateAlternativesSkipExpiredLots checks that an expired lot of a
+// need's own food doesn't keep an alternative in date from covering it, so
+// the alternative is used rather than the food bought, as when the expired
+// lot isn't there.
+func TestGenerateAlternativesSkipExpiredLots(t *testing.T) {
+	t.Parallel()
+	extraFirm := &foods.Food{ID: id(30), Name: "Tofu, extra-firm", PackageGrams: 454}
+	firm := &foods.Food{ID: id(31), Name: "Tofu, firm"}
+	byID := map[pgtype.UUID]*foods.Food{extraFirm.ID: extraFirm, firm.ID: firm}
+	stirFry := RecipeRef{ID: id(40), Name: "Tofu stir fry"}
+	needs := []Need{{
+		FoodID: extraFirm.ID, Date: date("2026-12-24"), Amount: 1, Unit: nutrition.Packages, Recipe: stirFry,
+		Alternatives: []recipes.Alternative{{FoodID: firm.ID}},
+	}}
+	inDate := &pantry.Item{FoodID: firm.ID, Grams: 700, ExpiryDate: date("2027-01-21")}
+	for name, lots := range map[string][]*pantry.Item{
+		"with an expired lot": {{FoodID: extraFirm.ID, Grams: 454, ExpiryDate: date("2026-12-22")}, inDate},
+		"without it":          {inDate},
+	} {
+		if got := Generate(&Input{ShopDate: date("2026-12-24"), Needs: needs, Foods: byID, Lots: lots}); len(got) != 0 {
+			t.Errorf("%s: got %+v, want nothing to buy, as the firm tofu covers the extra-firm", name, got[0])
+		}
+	}
+}
