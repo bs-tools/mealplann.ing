@@ -1161,6 +1161,7 @@ type Food struct {
 	xxx_hidden_Measure               Measure                `protobuf:"varint,22,opt,name=measure,proto3,enum=foods.v1.Measure"`
 	xxx_hidden_KeepInStockAmount     float64                `protobuf:"fixed64,23,opt,name=keep_in_stock_amount,json=keepInStockAmount,proto3"`
 	xxx_hidden_KeepInStockUnit       AmountUnit             `protobuf:"varint,24,opt,name=keep_in_stock_unit,json=keepInStockUnit,proto3,enum=foods.v1.AmountUnit"`
+	xxx_hidden_StockSubstituteIds    []string               `protobuf:"bytes,25,rep,name=stock_substitute_ids,json=stockSubstituteIds,proto3"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -1358,6 +1359,13 @@ func (x *Food) GetKeepInStockUnit() AmountUnit {
 	return AmountUnit_AMOUNT_UNIT_UNSPECIFIED
 }
 
+func (x *Food) GetStockSubstituteIds() []string {
+	if x != nil {
+		return x.xxx_hidden_StockSubstituteIds
+	}
+	return nil
+}
+
 func (x *Food) SetId(v string) {
 	x.xxx_hidden_Id = v
 }
@@ -1452,6 +1460,10 @@ func (x *Food) SetKeepInStockAmount(v float64) {
 
 func (x *Food) SetKeepInStockUnit(v AmountUnit) {
 	x.xxx_hidden_KeepInStockUnit = v
+}
+
+func (x *Food) SetStockSubstituteIds(v []string) {
+	x.xxx_hidden_StockSubstituteIds = v
 }
 
 func (x *Food) HasNutrients() bool {
@@ -1590,6 +1602,12 @@ type Food_builder struct {
 	// AMOUNT_UNIT_MILLILITERS, AMOUNT_UNIT_PIECES, AMOUNT_UNIT_PACKAGES, or a
 	// kitchen unit, which is returned converted.
 	KeepInStockUnit AmountUnit
+	// The IDs of the household's foods that count toward
+	// keep_in_stock_amount too, as they're used interchangeably with this
+	// one, like firm tofu for extra-firm: any mix of them in the pantry
+	// meets it, by weight, and what's short is bought of this food. Only
+	// with keep_in_stock_amount; at most 5, without this food or repeats.
+	StockSubstituteIds []string
 }
 
 func (b0 Food_builder) Build() *Food {
@@ -1620,6 +1638,7 @@ func (b0 Food_builder) Build() *Food {
 	x.xxx_hidden_Measure = b.Measure
 	x.xxx_hidden_KeepInStockAmount = b.KeepInStockAmount
 	x.xxx_hidden_KeepInStockUnit = b.KeepInStockUnit
+	x.xxx_hidden_StockSubstituteIds = b.StockSubstituteIds
 	return m0
 }
 
@@ -3418,7 +3437,7 @@ const file_foods_v1_foods_proto_rawDesc = "" +
 	"\x12_copper_milligramsB\x17\n" +
 	"\x15_magnesium_milligramsB\x14\n" +
 	"\x12_sodium_milligramsB\x17\n" +
-	"\x15_potassium_milligrams\"\xb3\b\n" +
+	"\x15_potassium_milligrams\"\xe5\b\n" +
 	"\x04Food\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x124\n" +
@@ -3447,7 +3466,8 @@ const file_foods_v1_foods_proto_rawDesc = "" +
 	"\tsource_id\x18\x12 \x01(\x05B\x06\xaa\x9f\x19\x02\b\x01R\bsourceId\x12+\n" +
 	"\ameasure\x18\x16 \x01(\x0e2\x11.foods.v1.MeasureR\ameasure\x12/\n" +
 	"\x14keep_in_stock_amount\x18\x17 \x01(\x01R\x11keepInStockAmount\x12A\n" +
-	"\x12keep_in_stock_unit\x18\x18 \x01(\x0e2\x14.foods.v1.AmountUnitR\x0fkeepInStockUnit\"\xf9\x02\n" +
+	"\x12keep_in_stock_unit\x18\x18 \x01(\x0e2\x14.foods.v1.AmountUnitR\x0fkeepInStockUnit\x120\n" +
+	"\x14stock_substitute_ids\x18\x19 \x03(\tR\x12stockSubstituteIds\"\xf9\x02\n" +
 	"\bFoodData\x12\x15\n" +
 	"\x06fdc_id\x18\x01 \x01(\x05R\x05fdcId\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1a\n" +

@@ -442,3 +442,36 @@ func TestGenerateAlternativesSkipExpiredLots(t *testing.T) {
 		}
 	}
 }
+
+// TestGenerateRestockSubstitutes checks that the foods counting toward a
+// food's stock level meet it in any mix with it, and that what they don't
+// cover is bought of the food itself, rounded up to whole packs.
+func TestGenerateRestockSubstitutes(t *testing.T) {
+	t.Parallel()
+	extraFirm := &foods.Food{
+		ID: id(50), Name: "Tofu, extra-firm", PackageGrams: 454,
+		KeepInStockAmount: 2, KeepInStockUnit: nutrition.Packages, StockSubstituteIDs: []pgtype.UUID{id(51)},
+	}
+	firm := &foods.Food{ID: id(51), Name: "Tofu, firm", PackageGrams: 454}
+	byID := map[pgtype.UUID]*foods.Food{extraFirm.ID: extraFirm, firm.ID: firm}
+	shop := date("2026-12-24")
+	for _, tc := range []struct {
+		name      string
+		lots      []*pantry.Item
+		wantBlock int32
+	}{
+		{"two blocks of firm", []*pantry.Item{{FoodID: firm.ID, Grams: 908}}, 0},
+		{"one of each", []*pantry.Item{{FoodID: firm.ID, Grams: 454}, {FoodID: extraFirm.ID, Grams: 454}}, 0},
+		{"one block of firm", []*pantry.Item{{FoodID: firm.ID, Grams: 454}}, 1},
+		{"none", nil, 2},
+		{"expired firm", []*pantry.Item{{FoodID: firm.ID, Grams: 908, ExpiryDate: date("2026-12-20")}}, 2},
+	} {
+		got := Generate(&Input{ShopDate: shop, Needs: RestockNeeds([]*foods.Food{extraFirm}, shop), Foods: byID, Lots: tc.lots})
+		switch {
+		case tc.wantBlock == 0 && len(got) != 0:
+			t.Errorf("%s: got %+v, want nothing to buy", tc.name, got[0])
+		case tc.wantBlock > 0 && (len(got) != 1 || got[0].FoodID != extraFirm.ID || got[0].Packages != tc.wantBlock || !got[0].Restock):
+			t.Errorf("%s: got %+v, want %d blocks of extra-firm to restock", tc.name, got, tc.wantBlock)
+		}
+	}
+}

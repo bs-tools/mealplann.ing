@@ -73,7 +73,8 @@ insert into foods (
   preferred_store_id,
   always_in_stock,
   keep_in_stock_amount,
-  keep_in_stock_unit
+  keep_in_stock_unit,
+  stock_substitute_ids
 ) values (
   $1,
   $2,
@@ -116,9 +117,10 @@ insert into foods (
   $39,
   $40,
   $41,
-  $42
+  $42,
+  $43::uuid[]
 )
-returning id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit
+returning id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit, stock_substitute_ids
 `
 
 type CreateFoodParams struct {
@@ -164,6 +166,7 @@ type CreateFoodParams struct {
 	AlwaysInStock                   bool
 	KeepInStockAmount               *float64
 	KeepInStockUnit                 *AmountUnit
+	StockSubstituteIds              []pgtype.UUID
 }
 
 func (q *Queries) CreateFood(ctx context.Context, arg *CreateFoodParams) (*Food, error) {
@@ -210,6 +213,7 @@ func (q *Queries) CreateFood(ctx context.Context, arg *CreateFoodParams) (*Food,
 		arg.AlwaysInStock,
 		arg.KeepInStockAmount,
 		arg.KeepInStockUnit,
+		arg.StockSubstituteIds,
 	)
 	var i Food
 	err := row.Scan(
@@ -258,6 +262,7 @@ func (q *Queries) CreateFood(ctx context.Context, arg *CreateFoodParams) (*Food,
 		&i.Measure,
 		&i.KeepInStockAmount,
 		&i.KeepInStockUnit,
+		&i.StockSubstituteIds,
 	)
 	return &i, err
 }
@@ -336,7 +341,7 @@ func (q *Queries) FindFoodsByName(ctx context.Context, arg *FindFoodsByNameParam
 }
 
 const getFood = `-- name: GetFood :one
-select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit from foods where id = $1 and household_id = $2
+select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit, stock_substitute_ids from foods where id = $1 and household_id = $2
 `
 
 type GetFoodParams struct {
@@ -393,6 +398,7 @@ func (q *Queries) GetFood(ctx context.Context, arg *GetFoodParams) (*Food, error
 		&i.Measure,
 		&i.KeepInStockAmount,
 		&i.KeepInStockUnit,
+		&i.StockSubstituteIds,
 	)
 	return &i, err
 }
@@ -457,7 +463,7 @@ func (q *Queries) GetFoodsVersion(ctx context.Context, householdID pgtype.UUID) 
 }
 
 const listAlwaysInStockFoods = `-- name: ListAlwaysInStockFoods :many
-select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit from foods
+select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit, stock_substitute_ids from foods
 where household_id = $1 and always_in_stock
 order by lower(name)
 `
@@ -517,6 +523,7 @@ func (q *Queries) ListAlwaysInStockFoods(ctx context.Context, householdID pgtype
 			&i.Measure,
 			&i.KeepInStockAmount,
 			&i.KeepInStockUnit,
+			&i.StockSubstituteIds,
 		); err != nil {
 			return nil, err
 		}
@@ -596,7 +603,7 @@ func (q *Queries) ListFoodRecipes(ctx context.Context, arg *ListFoodRecipesParam
 }
 
 const listFoods = `-- name: ListFoods :many
-select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit from foods
+select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit, stock_substitute_ids from foods
 where household_id = $1
   and ($2::text = '' or strpos(lower(name), lower($2)) > 0)
   and (not $3::boolean or (measure is null and grams_per_milliliter is null))
@@ -675,6 +682,7 @@ func (q *Queries) ListFoods(ctx context.Context, arg *ListFoodsParams) ([]*Food,
 			&i.Measure,
 			&i.KeepInStockAmount,
 			&i.KeepInStockUnit,
+			&i.StockSubstituteIds,
 		); err != nil {
 			return nil, err
 		}
@@ -687,7 +695,7 @@ func (q *Queries) ListFoods(ctx context.Context, arg *ListFoodsParams) ([]*Food,
 }
 
 const listFoodsChangedSince = `-- name: ListFoodsChangedSince :many
-select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit from foods
+select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit, stock_substitute_ids from foods
 where household_id = $1 and update_time > $2
 `
 
@@ -753,6 +761,7 @@ func (q *Queries) ListFoodsChangedSince(ctx context.Context, arg *ListFoodsChang
 			&i.Measure,
 			&i.KeepInStockAmount,
 			&i.KeepInStockUnit,
+			&i.StockSubstituteIds,
 		); err != nil {
 			return nil, err
 		}
@@ -765,7 +774,7 @@ func (q *Queries) ListFoodsChangedSince(ctx context.Context, arg *ListFoodsChang
 }
 
 const listHouseholdFoods = `-- name: ListHouseholdFoods :many
-select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit from foods
+select id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit, stock_substitute_ids from foods
 where household_id = $1
 order by lower(name), id
 `
@@ -826,6 +835,7 @@ func (q *Queries) ListHouseholdFoods(ctx context.Context, householdID pgtype.UUI
 			&i.Measure,
 			&i.KeepInStockAmount,
 			&i.KeepInStockUnit,
+			&i.StockSubstituteIds,
 		); err != nil {
 			return nil, err
 		}
@@ -912,9 +922,10 @@ update foods set
   always_in_stock = $36,
   keep_in_stock_amount = $37,
   keep_in_stock_unit = $38,
+  stock_substitute_ids = $39::uuid[],
   update_time = now()
-where id = $39 and household_id = $40
-returning id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit
+where id = $40 and household_id = $41
+returning id, household_id, name, fdc_id, energy_kcal_per_100_grams, protein_grams_per_100_grams, carbohydrate_grams_per_100_grams, sugars_grams_per_100_grams, fat_grams_per_100_grams, fiber_grams_per_100_grams, vitamin_b12_micrograms_per_100_grams, iron_milligrams_per_100_grams, calcium_milligrams_per_100_grams, vitamin_d_micrograms_per_100_grams, iodine_micrograms_per_100_grams, zinc_milligrams_per_100_grams, omega3_ala_grams_per_100_grams, folate_micrograms_per_100_grams, vitamin_a_micrograms_per_100_grams, vitamin_e_milligrams_per_100_grams, vitamin_k_micrograms_per_100_grams, copper_milligrams_per_100_grams, magnesium_milligrams_per_100_grams, sodium_milligrams_per_100_grams, potassium_milligrams_per_100_grams, grams_per_piece, grams_per_milliliter, fast_carb, store_section, package_grams, shelf_life_days, opened_shelf_life_days, notes, create_time, update_time, preferred_store_id, always_in_stock, reference_source, reference_id, freezer_shelf_life_days, price_cents_per_kilogram, price_date, measure, keep_in_stock_amount, keep_in_stock_unit, stock_substitute_ids
 `
 
 type UpdateFoodParams struct {
@@ -956,6 +967,7 @@ type UpdateFoodParams struct {
 	AlwaysInStock                   bool
 	KeepInStockAmount               *float64
 	KeepInStockUnit                 *AmountUnit
+	StockSubstituteIds              []pgtype.UUID
 	ID                              pgtype.UUID
 	HouseholdID                     pgtype.UUID
 }
@@ -1000,6 +1012,7 @@ func (q *Queries) UpdateFood(ctx context.Context, arg *UpdateFoodParams) (*Food,
 		arg.AlwaysInStock,
 		arg.KeepInStockAmount,
 		arg.KeepInStockUnit,
+		arg.StockSubstituteIds,
 		arg.ID,
 		arg.HouseholdID,
 	)
@@ -1050,6 +1063,7 @@ func (q *Queries) UpdateFood(ctx context.Context, arg *UpdateFoodParams) (*Food,
 		&i.Measure,
 		&i.KeepInStockAmount,
 		&i.KeepInStockUnit,
+		&i.StockSubstituteIds,
 	)
 	return &i, err
 }

@@ -697,6 +697,7 @@ type Food struct {
 	Measure                         *string
 	KeepInStockAmount               *float64
 	KeepInStockUnit                 *AmountUnit
+	StockSubstituteIds              []pgtype.UUID
 }
 
 type Household struct {

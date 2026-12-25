@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/bs-tools/mealplann.ing/internal/pantry"
@@ -31,9 +32,15 @@ func (s *Service) Restock(ctx context.Context, householdID pgtype.UUID, foodIDs 
 		wanted[id] = true
 	}
 	minimum := map[pgtype.UUID]float64{}
+	// The foods counting toward each one's stock level, whose lots it
+	// counts too.
+	substitutes := map[pgtype.UUID][]pgtype.UUID{}
 	for _, f := range kept {
-		if grams, ok := f.KeepInStockGrams(); ok && wanted[f.ID] {
+		// A food is low once it or a food counting toward it is taken out.
+		touched := wanted[f.ID] || slices.ContainsFunc(f.StockSubstituteIDs, func(id pgtype.UUID) bool { return wanted[id] })
+		if grams, ok := f.KeepInStockGrams(); ok && touched {
 			minimum[f.ID] = grams
+			substitutes[f.ID] = f.StockSubstituteIDs
 		}
 	}
 	if len(minimum) == 0 {
@@ -52,7 +59,11 @@ func (s *Service) Restock(ctx context.Context, householdID pgtype.UUID, foodIDs 
 	}
 	low := map[pgtype.UUID]bool{}
 	for id, grams := range minimum {
-		if have[id] < grams {
+		stocked := have[id]
+		for _, sub := range substitutes[id] {
+			stocked += have[sub]
+		}
+		if stocked < grams {
 			low[id] = true
 		}
 	}

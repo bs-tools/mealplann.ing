@@ -113,8 +113,13 @@ type Food struct {
 	// more when the pantry has less, beyond what's planned.
 	KeepInStockAmount float64
 	KeepInStockUnit   nutrition.Unit
-	CreateTime        time.Time
-	UpdateTime        time.Time
+	// StockSubstituteIDs are the foods that count toward KeepInStockAmount
+	// too, used interchangeably with it, like firm tofu for extra-firm:
+	// any mix of them meets it. They may include deleted foods, which are
+	// ignored.
+	StockSubstituteIDs []pgtype.UUID
+	CreateTime         time.Time
+	UpdateTime         time.Time
 }
 
 // Measure is how a food's amounts are shown to people.
@@ -276,6 +281,7 @@ func (r *Repository) CreateFood(ctx context.Context, f *Food) (*Food, error) {
 		AlwaysInStock:                   f.AlwaysInStock,
 		KeepInStockAmount:               positive(f.KeepInStockAmount),
 		KeepInStockUnit:                 keepInStockUnitToDB(f),
+		StockSubstituteIds:              stockSubstitutesToDB(f.StockSubstituteIDs),
 	})
 	if err != nil {
 		switch {
@@ -368,6 +374,7 @@ func (r *Repository) UpdateFood(ctx context.Context, f *Food) (*Food, error) {
 		AlwaysInStock:                   f.AlwaysInStock,
 		KeepInStockAmount:               positive(f.KeepInStockAmount),
 		KeepInStockUnit:                 keepInStockUnitToDB(f),
+		StockSubstituteIds:              stockSubstitutesToDB(f.StockSubstituteIDs),
 	})
 	if err != nil {
 		switch {
@@ -632,9 +639,19 @@ func foodFromDB(row *gen.Food) *Food {
 		AlwaysInStock:         row.AlwaysInStock,
 		KeepInStockAmount:     orZero(row.KeepInStockAmount),
 		KeepInStockUnit:       unitFromDB(row.KeepInStockUnit),
+		StockSubstituteIDs:    row.StockSubstituteIds,
 		CreateTime:            row.CreateTime.Time,
 		UpdateTime:            row.UpdateTime.Time,
 	}
+}
+
+// stockSubstitutesToDB returns a food's stock substitutes for the
+// database, whose column isn't null.
+func stockSubstitutesToDB(ids []pgtype.UUID) []pgtype.UUID {
+	if ids == nil {
+		return []pgtype.UUID{}
+	}
+	return ids
 }
 
 // sourceToDB returns the reference source of a food, nil for custom foods.
