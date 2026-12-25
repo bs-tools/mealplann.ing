@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -33,6 +34,7 @@ type Repository interface {
 	GetFood(ctx context.Context, householdID, id pgtype.UUID) (*foods.Food, error)
 	ListFoods(ctx context.Context, householdID pgtype.UUID, query string, needsMeasure bool, limit, offset int32) ([]*foods.Food, error)
 	UpdateFood(ctx context.Context, f *foods.Food) (*foods.Food, error)
+	ListFoodsByID(ctx context.Context, householdID pgtype.UUID, ids []pgtype.UUID) ([]*foods.Food, error)
 	DeleteFood(ctx context.Context, householdID, id pgtype.UUID) error
 	GetUsages(ctx context.Context, householdID, id pgtype.UUID) (*foods.Usages, error)
 	FindFoodsByName(ctx context.Context, householdID pgtype.UUID, name string, limit int32) ([]foods.NameMatch, error)
@@ -150,6 +152,9 @@ func (s *Service) createFood(ctx context.Context, householdID pgtype.UUID, req *
 		}
 	}
 	f.HouseholdID = householdID
+	if err := s.checkStockSubstitutes(ctx, f); err != nil {
+		return nil, err
+	}
 	created, err := s.foods.CreateFood(ctx, f)
 	if err != nil {
 		return nil, s.toConnectError(ctx, err, "failed to create food")
@@ -314,6 +319,11 @@ func (s *Service) UpdateFood(ctx context.Context, req *foodsv1.UpdateFoodRequest
 	}
 	f.ID = existing.ID
 	f.HouseholdID = existing.HouseholdID
+	if !slices.Equal(f.StockSubstituteIDs, existing.StockSubstituteIDs) {
+		if err := s.checkStockSubstitutes(ctx, f); err != nil {
+			return nil, err
+		}
+	}
 	updated, err := s.foods.UpdateFood(ctx, f)
 	if err != nil {
 		return nil, s.toConnectError(ctx, err, "failed to update food")
@@ -321,7 +331,8 @@ func (s *Service) UpdateFood(ctx context.Context, req *foodsv1.UpdateFoodRequest
 	// A food set to be kept in stock that the pantry is low on goes on the
 	// open list now, rather than once some is next taken out. Failing to
 	// is reported, but doesn't fail the update, as the next list buys it.
-	keepChanged := updated.KeepInStockAmount != existing.KeepInStockAmount || updated.KeepInStockUnit != existing.KeepInStockUnit
+	keepChanged := updated.KeepInStockAmount != existing.KeepInStockAmount || updated.KeepInStockUnit != existing.KeepInStockUnit ||
+		!slices.Equal(updated.StockSubstituteIDs, existing.StockSubstituteIDs)
 	if s.restock != nil && updated.KeepInStockAmount > 0 && keepChanged {
 		if err := s.restock(ctx, updated.HouseholdID, []pgtype.UUID{updated.ID}); err != nil {
 			s.report.Report(ctx, "Failed to restock a food kept in stock", err)
@@ -433,4 +444,24 @@ func quoteList(names []string) string {
 		return quoted[0]
 	}
 	return strings.Join(quoted[:len(quoted)-1], ", ") + " and " + quoted[len(quoted)-1]
+}
+
+// checkStockSubstitutes checks that the foods counting toward a food's
+// stock level are the household's, in one read.
+func (s *Service) checkStockSubstitutes(ctx context.Context, f *foods.Food) error {
+	if len(f.StockSubstituteIDs) == 0 {
+		return nil
+	}
+	if slices.Contains(f.StockSubstituteIDs, f.ID) {
+		return connect.NewError(connect.CodeInvalidArgument, "stock_substitute_ids can't include the food itself")
+	}
+	found, err := s.foods.ListFoodsByID(ctx, f.HouseholdID, f.StockSubstituteIDs)
+	if err != nil {
+		return s.toConnectError(ctx, err, "failed to read stock substitutes")
+	}
+	if len(found) != len(f.StockSubstituteIDs) {
+		return connect.NewError(connect.CodeInvalidArgument,
+			"stock_substitute_ids must be IDs of the household's foods: find them with ListFoods")
+	}
+	return nil
 }

@@ -697,6 +697,7 @@ type Food struct {
 	Measure                         pgtype.Text
 	KeepInStockAmount               pgtype.Float8
 	KeepInStockUnit                 NullAmountUnit
+	StockSubstituteIds              []pgtype.UUID
 }
 
 type Household struct {

@@ -1,4 +1,5 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
+import StockSubstitutes from "@components/foods/stock-substitutes";
 import Loading from "@components/loading";
 import { FoodStock } from "@components/pantry/in-the-kitchen";
 import BackLink from "@components/ui/back-link";
@@ -201,6 +202,14 @@ const FoodForm: React.FC<FoodFormProps> = ({ food, stores }) => {
     zeroAsEmpty(food.keepInStockAmount)
   );
   const [keepUnit, setKeepUnit] = useState(initialKeepUnit);
+  // The foods counting toward the stock level, by ID.
+  const [substitutes, setSubstitutes] = useState(food.stockSubstituteIds);
+  /*
+   * Without a stock level, nothing counts toward it, so clearing the level
+   * clears them too.
+   */
+  const keptSubstitutes =
+    alwaysInStock || keepAmount.trim() === "" ? [] : substitutes;
   // The price in dollars per kilogram, as entered.
   const initialPrice =
     food.priceCentsPerKilogram > 0
@@ -306,6 +315,12 @@ const FoodForm: React.FC<FoodFormProps> = ({ food, stores }) => {
   ) {
     paths.push("keep_in_stock_amount", "keep_in_stock_unit");
   }
+  if (
+    keptSubstitutes.length !== food.stockSubstituteIds.length ||
+    keptSubstitutes.some((id, index) => id !== food.stockSubstituteIds[index])
+  ) {
+    paths.push("stock_substitute_ids");
+  }
   if (notes !== food.notes) {
     paths.push("notes");
   }
@@ -380,6 +395,7 @@ const FoodForm: React.FC<FoodFormProps> = ({ food, stores }) => {
         // A price entered here was seen today.
         priceDate: priceDollars === undefined ? "" : today(),
         shelfLifeDays: Math.round(parsed.shelf_life_days ?? 0),
+        stockSubstituteIds: keptSubstitutes,
         storeSection,
       },
       updateMask: { paths },
@@ -583,6 +599,15 @@ const FoodForm: React.FC<FoodFormProps> = ({ food, stores }) => {
                     like peanut butter: when the pantry has less, besides
                     what&apos;s planned, it goes on the shopping list.
                   </p>
+                  {keepAmount.trim() !== "" && (
+                    <div className="mt-3">
+                      <StockSubstitutes
+                        foodId={food.id}
+                        value={substitutes}
+                        onChange={setSubstitutes}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
               <div>

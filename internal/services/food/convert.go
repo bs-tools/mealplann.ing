@@ -3,6 +3,7 @@ package food
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -253,6 +254,7 @@ func foodToProto(f *foods.Food) *foodsv1.Food {
 		AlwaysInStock:         f.AlwaysInStock,
 		KeepInStockAmount:     keepAmount,
 		KeepInStockUnit:       keepUnit,
+		StockSubstituteIds:    idsToStrings(f.StockSubstituteIDs),
 		CreateTime:            timestamppb.New(f.CreateTime),
 		UpdateTime:            timestamppb.New(f.UpdateTime),
 	}.Build()
@@ -314,6 +316,10 @@ func foodFromProto(p *foodsv1.Food) (*foods.Food, error) {
 	if err != nil {
 		return nil, err
 	}
+	substitutes, err := stockSubstitutesFromProto(p, keepAmount)
+	if err != nil {
+		return nil, err
+	}
 	var storeID pgtype.UUID
 	if s := strings.TrimSpace(p.GetPreferredStoreId()); s != "" {
 		var err error
@@ -342,7 +348,44 @@ func foodFromProto(p *foodsv1.Food) (*foods.Food, error) {
 		AlwaysInStock:         p.GetAlwaysInStock(),
 		KeepInStockAmount:     keepAmount,
 		KeepInStockUnit:       keepUnit,
+		StockSubstituteIDs:    substitutes,
 	}, nil
+}
+
+// maxStockSubstitutes is the most foods that can count toward another's
+// stock level.
+const maxStockSubstitutes = 5
+
+// stockSubstitutesFromProto parses the foods that count toward a food's
+// stock level, which need it to be kept in stock. That they're the
+// household's foods is checked by the service, which reads them.
+func stockSubstitutesFromProto(p *foodsv1.Food, keepAmount float64) ([]pgtype.UUID, error) {
+	raw := p.GetStockSubstituteIds()
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	if keepAmount <= 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			"stock_substitute_ids count toward keep_in_stock_amount, so set it too, or leave them empty")
+	}
+	if len(raw) > maxStockSubstitutes {
+		return nil, connect.Errorf(connect.CodeInvalidArgument, "stock_substitute_ids must have at most %d foods", maxStockSubstitutes)
+	}
+	ids := make([]pgtype.UUID, 0, len(raw))
+	for _, r := range raw {
+		id, err := store.StringToUUID(strings.TrimSpace(r))
+		if err != nil {
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "invalid stock_substitute_ids %q: give the IDs of the household's foods, found with ListFoods", r)
+		}
+		if r == p.GetId() {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "stock_substitute_ids can't include the food itself")
+		}
+		if slices.Contains(ids, id) {
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "stock_substitute_ids has %s twice", r)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 // maxKeepInStockGrams is the most of a food to keep in stock, a sanity
@@ -444,6 +487,7 @@ func foodFromReference(ref *foods.ReferenceFood, in *foodsv1.Food) (*foods.Food,
 	base.SetAlwaysInStock(in.GetAlwaysInStock())
 	base.SetKeepInStockAmount(in.GetKeepInStockAmount())
 	base.SetKeepInStockUnit(in.GetKeepInStockUnit())
+	base.SetStockSubstituteIds(in.GetStockSubstituteIds())
 	f, err := foodFromProto(base)
 	if err != nil {
 		return nil, err
@@ -530,4 +574,16 @@ func foodDataToProto(m *foods.ReferenceMatch) *foodsv1.FoodData {
 		Portions:          portions,
 		FoodId:            store.UUIDToString(m.FoodID),
 	}.Build()
+}
+
+// idsToStrings returns IDs as strings, nil for none.
+func idsToStrings(ids []pgtype.UUID) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, store.UUIDToString(id))
+	}
+	return out
 }

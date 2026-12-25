@@ -52,7 +52,17 @@ func RestockNeeds(kept []*foods.Food, shopDate time.Time) []Need {
 	var needs []Need
 	for _, f := range kept {
 		if f.KeepInStockAmount > 0 && !f.AlwaysInStock {
-			needs = append(needs, Need{FoodID: f.ID, Date: shopDate, Amount: f.KeepInStockAmount, Unit: f.KeepInStockUnit, Restock: true})
+			// The foods counting toward its stock level stand in for it by
+			// weight, so any mix of them meets it, and what's short is
+			// bought of the food itself.
+			var substitutes []recipes.Alternative
+			for _, id := range f.StockSubstituteIDs {
+				substitutes = append(substitutes, recipes.Alternative{FoodID: id})
+			}
+			needs = append(needs, Need{
+				FoodID: f.ID, Date: shopDate, Amount: f.KeepInStockAmount, Unit: f.KeepInStockUnit, Restock: true,
+				Alternatives: substitutes,
+			})
 		}
 	}
 	return needs

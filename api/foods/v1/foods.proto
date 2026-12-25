@@ -385,6 +385,12 @@ message Food {
   // AMOUNT_UNIT_MILLILITERS, AMOUNT_UNIT_PIECES, AMOUNT_UNIT_PACKAGES, or a
   // kitchen unit, which is returned converted.
   AmountUnit keep_in_stock_unit = 24;
+  // The IDs of the household's foods that count toward
+  // keep_in_stock_amount too, as they're used interchangeably with this
+  // one, like firm tofu for extra-firm: any mix of them in the pantry
+  // meets it, by weight, and what's short is bought of this food. Only
+  // with keep_in_stock_amount; at most 5, without this food or repeats.
+  repeated string stock_substitute_ids = 25;
 }
 
 // Measure is how a food's amounts are shown to people.

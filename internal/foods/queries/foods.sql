@@ -41,7 +41,8 @@ insert into foods (
   preferred_store_id,
   always_in_stock,
   keep_in_stock_amount,
-  keep_in_stock_unit
+  keep_in_stock_unit,
+  stock_substitute_ids
 ) values (
   @household_id,
   @name,
@@ -84,7 +85,8 @@ insert into foods (
   @preferred_store_id,
   @always_in_stock,
   @keep_in_stock_amount,
-  @keep_in_stock_unit
+  @keep_in_stock_unit,
+  @stock_substitute_ids::uuid[]
 )
 returning *;
 
@@ -141,6 +143,7 @@ update foods set
   always_in_stock = @always_in_stock,
   keep_in_stock_amount = @keep_in_stock_amount,
   keep_in_stock_unit = @keep_in_stock_unit,
+  stock_substitute_ids = @stock_substitute_ids::uuid[],
   update_time = now()
 where id = @id and household_id = @household_id
 returning *;
