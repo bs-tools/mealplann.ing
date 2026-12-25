@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bs-tools/mealplann.ing/internal/errreport"
 	"go.opentelemetry.io/otel/attribute"
@@ -219,4 +220,22 @@ func TestInitWithoutEndpoint(t *testing.T) {
 	if _, err := Init(context.Background(), &Config{Endpoint: LocalEndpoint, SampleRate: 2}); err == nil {
 		t.Error("Init accepted a sample rate of 2")
 	}
+}
+
+// TestInitWithEndpoint checks that tracing starts with an endpoint, as the
+// server does in production: the resource's schema must match the
+// OpenTelemetry SDK's, or it fails to start, as when an SDK update moved
+// it to a newer semantic conventions version than the one imported here.
+// The exporter connects lazily, so no collector needs to run.
+func TestInitWithEndpoint(t *testing.T) {
+	// Not parallel: it sets the global trace provider.
+	shutdown, err := Init(context.Background(), &Config{
+		Endpoint: LocalEndpoint, ServiceName: "mealplanning", ServiceVersion: "test", SampleRate: 1,
+	})
+	if err != nil {
+		t.Fatalf("Init with an endpoint: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_ = shutdown(ctx)
 }
