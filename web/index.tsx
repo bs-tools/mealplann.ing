@@ -1,6 +1,7 @@
 import { TransportProvider } from "@connectrpc/connect-query";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { compressedFetch } from "helpers/compress";
 import { retryTurnedAway } from "helpers/retry";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -21,6 +22,8 @@ const root = ReactDOM.createRoot(rootDiv);
  */
 const transport = createConnectTransport({
   baseUrl: globalThis.location.origin,
+  // Requests over a kilobyte are compressed, as browsers don't.
+  fetch: compressedFetch,
   // Requests Cloud Run turns away while its instance starts are retried.
   interceptors: [retryTurnedAway],
 });

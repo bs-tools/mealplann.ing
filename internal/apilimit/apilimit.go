@@ -38,6 +38,10 @@ const (
 	// and an upload's worth to more than a gigabyte. 100,000 is about 7 MB
 	// decoded, and far more than any request needs.
 	MaxRequestValues = 100_000
+	// minCompressBytes is the size from which responses are compressed, for
+	// clients that accept it. Smaller ones fit in a packet or so either way,
+	// and compressing them saves nothing: a 179-byte response took 178.
+	minCompressBytes = 1 << 10
 	// maxConcurrentUploads limits the requests larger than MaxRequestBytes
 	// that are read and handled at once, as each can take several times its
 	// size in memory. Others wait for their turn.
@@ -81,10 +85,14 @@ func NewHandler(server *connect.Server) http.Handler {
 		boundedCodec{Codec: connectproto.NewBinaryCodec(), count: countBinary},
 		boundedCodec{Codec: connectproto.NewJSONCodec(), count: countJSON},
 	)
+	// Connect compresses responses with gzip, and decompresses requests, by
+	// default. The read limits apply to requests once decompressed, so a
+	// small compressed request can't decompress to more than them.
+	compress := connecthttp.WithCompressMinBytes(minCompressBytes)
 	small := http.NewServeMux()
-	connecthttp.Mount(small, server, codecs, connecthttp.WithReadMaxBytes(MaxRequestBytes))
+	connecthttp.Mount(small, server, codecs, compress, connecthttp.WithReadMaxBytes(MaxRequestBytes))
 	large := http.NewServeMux()
-	connecthttp.Mount(large, server, codecs, connecthttp.WithReadMaxBytes(MaxUploadBytes))
+	connecthttp.Mount(large, server, codecs, compress, connecthttp.WithReadMaxBytes(MaxUploadBytes))
 	errorWriter := connecthttp.NewErrorWriter()
 	uploads := make(chan struct{}, maxConcurrentUploads)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
