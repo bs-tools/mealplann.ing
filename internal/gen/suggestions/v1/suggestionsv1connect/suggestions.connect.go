@@ -126,33 +126,33 @@ type SuggestionServiceClient interface {
 	// components it's made of, each with points and a reason, of these
 	// kinds:
 	//
-	//   - SHARED_INGREDIENTS: it uses ingredients other cooks of the week buy,
-	//     especially fresh ones, and how many new items it adds to the shop.
-	//   - PACK_LEFTOVERS: it uses what's left of packs the week's plan buys,
-	//     like the other half of a can.
-	//   - PANTRY: it uses what's in the pantry, more so for lots close to their
-	//     use-by date. Foods always in stock don't count.
-	//   - NUTRITION: it fills the eaters' daily minimums, or pushes them over
-	//     their daily maximums, given the rest of the day's plan.
-	//   - RULES: its portions break, or meet, the eaters' rules for each eating
-	//     time, like the minimum protein or the carbohydrate pairing.
-	//   - KEEPING: what it needs bought keeps from the shop until the date, and
-	//     its leftovers keep until they're eaten.
-	//   - VARIETY: it's already planned on nearby days, or is an eater's
-	//     staple that day.
-	//   - MEAL_TAG: its tags say it's for this meal, or for another. At one
-	//     person's small meal, recipes tagged "snack" come first, and others
-	//     have a penalty.
-	//   - LEFTOVER: at one person's small meal, it's a serving more of an
-	//     earlier shared meal's cook (see leftover_of), eaten reheated, with no
-	//     cooking: the latest cook of each recipe, from an earlier day within
-	//     its fridge_days (2 if unknown), or earlier the same day.
-	//   - FAVORITE: the household marked it as a favorite (see
-	//     RecipeService). It's worth about as much as using the rest of a
-	//     pack, so favorites come up more often, but less than having cooked
-	//     it in the last few days or breaking someone's rule.
-	//   - COOKED: the household cooked it, marking the cook done, in the last
-	//     90 days, a point a time, up to 3, as what's cooked again is liked.
+	// - SHARED_INGREDIENTS: it uses ingredients other cooks of the week buy,
+	//   especially fresh ones, and how many new items it adds to the shop.
+	// - PACK_LEFTOVERS: it uses what's left of packs the week's plan buys,
+	//   like the other half of a can.
+	// - PANTRY: it uses what's in the pantry, more so for lots close to their
+	//   use-by date. Foods always in stock don't count.
+	// - NUTRITION: it fills the eaters' daily minimums, or pushes them over
+	//   their daily maximums, given the rest of the day's plan.
+	// - RULES: its portions break, or meet, the eaters' rules for each eating
+	//   time, like the minimum protein or the carbohydrate pairing.
+	// - KEEPING: what it needs bought keeps from the shop until the date, and
+	//   its leftovers keep until they're eaten.
+	// - VARIETY: it's already planned on nearby days, or is an eater's
+	//   staple that day.
+	// - MEAL_TAG: its tags say it's for this meal, or for another. At one
+	//   person's small meal, recipes tagged "snack" come first, and others
+	//   have a penalty.
+	// - LEFTOVER: at one person's small meal, it's a serving more of an
+	//   earlier shared meal's cook (see leftover_of), eaten reheated, with no
+	//   cooking: the latest cook of each recipe, from an earlier day within
+	//   its fridge_days (2 if unknown), or earlier the same day.
+	// - FAVORITE: the household marked it as a favorite (see
+	//   RecipeService). It's worth about as much as using the rest of a
+	//   pack, so favorites come up more often, but less than having cooked
+	//   it in the last few days or breaking someone's rule.
+	// - COOKED: the household cooked it, marking the cook done, in the last
+	//   90 days, a point a time, up to 3, as what's cooked again is liked.
 	//
 	// Recipes the household doesn't want suggested, or snoozed until after
 	// the slot's date (see Recipe.not_suggested and Recipe.snoozed_until),
@@ -176,18 +176,18 @@ type SuggestionServiceClient interface {
 	// recipe. Its alternatives include the leftovers. A slot left without
 	// one says why. It's the fastest way to plan a week:
 	//
-	//  1. Call SuggestPlan with the first date, the number of days and the
-	//     meals, and criteria from what the user wants, like more variety,
-	//     their favorites, or quick recipes only.
-	//  2. Show the user the plan. Each slot has its suggestion, with the
-	//     reasons, and alternatives.
-	//  3. To change it, call SuggestPlan again with choices: the slots to
-	//     keep, with their recipe (e.g. an alternative the user picked), and
-	//     those to leave empty. The other slots are planned again around
-	//     them, with a new seed for something different, or the same seed
-	//     for the same plan.
-	//  4. Save it with PlanService.PlanMeals, with the recipe of each slot,
-	//     and its suggestion's leftover_of.
+	// 1. Call SuggestPlan with the first date, the number of days and the
+	//    meals, and criteria from what the user wants, like more variety,
+	//    their favorites, or quick recipes only.
+	// 2. Show the user the plan. Each slot has its suggestion, with the
+	//    reasons, and alternatives.
+	// 3. To change it, call SuggestPlan again with choices: the slots to
+	//    keep, with their recipe (e.g. an alternative the user picked), and
+	//    those to leave empty. The other slots are planned again around
+	//    them, with a new seed for something different, or the same seed
+	//    for the same plan.
+	// 4. Save it with PlanService.PlanMeals, with the recipe of each slot,
+	//    and its suggestion's leftover_of.
 	//
 	// The search is probabilistic: it tries many plans for about two
 	// seconds, picking each slot's recipe among the best for it given the
@@ -286,33 +286,33 @@ type SuggestionServiceHandler interface {
 	// components it's made of, each with points and a reason, of these
 	// kinds:
 	//
-	//   - SHARED_INGREDIENTS: it uses ingredients other cooks of the week buy,
-	//     especially fresh ones, and how many new items it adds to the shop.
-	//   - PACK_LEFTOVERS: it uses what's left of packs the week's plan buys,
-	//     like the other half of a can.
-	//   - PANTRY: it uses what's in the pantry, more so for lots close to their
-	//     use-by date. Foods always in stock don't count.
-	//   - NUTRITION: it fills the eaters' daily minimums, or pushes them over
-	//     their daily maximums, given the rest of the day's plan.
-	//   - RULES: its portions break, or meet, the eaters' rules for each eating
-	//     time, like the minimum protein or the carbohydrate pairing.
-	//   - KEEPING: what it needs bought keeps from the shop until the date, and
-	//     its leftovers keep until they're eaten.
-	//   - VARIETY: it's already planned on nearby days, or is an eater's
-	//     staple that day.
-	//   - MEAL_TAG: its tags say it's for this meal, or for another. At one
-	//     person's small meal, recipes tagged "snack" come first, and others
-	//     have a penalty.
-	//   - LEFTOVER: at one person's small meal, it's a serving more of an
-	//     earlier shared meal's cook (see leftover_of), eaten reheated, with no
-	//     cooking: the latest cook of each recipe, from an earlier day within
-	//     its fridge_days (2 if unknown), or earlier the same day.
-	//   - FAVORITE: the household marked it as a favorite (see
-	//     RecipeService). It's worth about as much as using the rest of a
-	//     pack, so favorites come up more often, but less than having cooked
-	//     it in the last few days or breaking someone's rule.
-	//   - COOKED: the household cooked it, marking the cook done, in the last
-	//     90 days, a point a time, up to 3, as what's cooked again is liked.
+	// - SHARED_INGREDIENTS: it uses ingredients other cooks of the week buy,
+	//   especially fresh ones, and how many new items it adds to the shop.
+	// - PACK_LEFTOVERS: it uses what's left of packs the week's plan buys,
+	//   like the other half of a can.
+	// - PANTRY: it uses what's in the pantry, more so for lots close to their
+	//   use-by date. Foods always in stock don't count.
+	// - NUTRITION: it fills the eaters' daily minimums, or pushes them over
+	//   their daily maximums, given the rest of the day's plan.
+	// - RULES: its portions break, or meet, the eaters' rules for each eating
+	//   time, like the minimum protein or the carbohydrate pairing.
+	// - KEEPING: what it needs bought keeps from the shop until the date, and
+	//   its leftovers keep until they're eaten.
+	// - VARIETY: it's already planned on nearby days, or is an eater's
+	//   staple that day.
+	// - MEAL_TAG: its tags say it's for this meal, or for another. At one
+	//   person's small meal, recipes tagged "snack" come first, and others
+	//   have a penalty.
+	// - LEFTOVER: at one person's small meal, it's a serving more of an
+	//   earlier shared meal's cook (see leftover_of), eaten reheated, with no
+	//   cooking: the latest cook of each recipe, from an earlier day within
+	//   its fridge_days (2 if unknown), or earlier the same day.
+	// - FAVORITE: the household marked it as a favorite (see
+	//   RecipeService). It's worth about as much as using the rest of a
+	//   pack, so favorites come up more often, but less than having cooked
+	//   it in the last few days or breaking someone's rule.
+	// - COOKED: the household cooked it, marking the cook done, in the last
+	//   90 days, a point a time, up to 3, as what's cooked again is liked.
 	//
 	// Recipes the household doesn't want suggested, or snoozed until after
 	// the slot's date (see Recipe.not_suggested and Recipe.snoozed_until),
@@ -336,18 +336,18 @@ type SuggestionServiceHandler interface {
 	// recipe. Its alternatives include the leftovers. A slot left without
 	// one says why. It's the fastest way to plan a week:
 	//
-	//  1. Call SuggestPlan with the first date, the number of days and the
-	//     meals, and criteria from what the user wants, like more variety,
-	//     their favorites, or quick recipes only.
-	//  2. Show the user the plan. Each slot has its suggestion, with the
-	//     reasons, and alternatives.
-	//  3. To change it, call SuggestPlan again with choices: the slots to
-	//     keep, with their recipe (e.g. an alternative the user picked), and
-	//     those to leave empty. The other slots are planned again around
-	//     them, with a new seed for something different, or the same seed
-	//     for the same plan.
-	//  4. Save it with PlanService.PlanMeals, with the recipe of each slot,
-	//     and its suggestion's leftover_of.
+	// 1. Call SuggestPlan with the first date, the number of days and the
+	//    meals, and criteria from what the user wants, like more variety,
+	//    their favorites, or quick recipes only.
+	// 2. Show the user the plan. Each slot has its suggestion, with the
+	//    reasons, and alternatives.
+	// 3. To change it, call SuggestPlan again with choices: the slots to
+	//    keep, with their recipe (e.g. an alternative the user picked), and
+	//    those to leave empty. The other slots are planned again around
+	//    them, with a new seed for something different, or the same seed
+	//    for the same plan.
+	// 4. Save it with PlanService.PlanMeals, with the recipe of each slot,
+	//    and its suggestion's leftover_of.
 	//
 	// The search is probabilistic: it tries many plans for about two
 	// seconds, picking each slot's recipe among the best for it given the
